@@ -8,10 +8,14 @@
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;600&family=Cormorant+Garamond:ital,wght@0,500;1,500;1,600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
-<body>
-<main class="wide">
+<body class="fit">
 
-    <header class="topbar">
+{# What the pop-up needs to know about a class, so it can be changed #}
+{% macro data(c) %}data-id="{{ c['id'] }}" data-owner="{{ c['owner'] }}" data-day="{{ c['weekday'] }}" data-start="{{ c['start'] }}" data-end="{{ c['end'] }}" data-subject="{{ c['subject'] }}" data-room="{{ c['room'] }}"{% endmacro %}
+
+<main class="wide fit-main">
+
+  <header class="topbar">
     <div class="hello">
       <p class="eyebrow">{{ together['today_label'] }}</p>
       <h1>Dashboard</h1>
@@ -23,23 +27,19 @@
   <nav class="tiles" aria-label="Sections">
     <a class="tile" href="{{ url_for('letters_home') }}">
       <span class="tile-ico" aria-hidden="true">✉️</span>
-      <b>Letters</b>
-      <small>{{ 'Write to her' if me == names[0] else 'Read and reply' }}</small>
+      <span class="tile-text"><b>Letters</b><small>{{ 'Write to her' if me == names[0] else 'Read and reply' }}</small></span>
     </a>
     <a class="tile" href="{{ url_for('gallery') }}">
       <span class="tile-ico" aria-hidden="true">📷</span>
-      <b>Gallery</b>
-      <small>Our photos</small>
+      <span class="tile-text"><b>Gallery</b><small>Our photos</small></span>
     </a>
     <a class="tile" href="{{ url_for('planner_page') }}">
       <span class="tile-ico" aria-hidden="true">📋</span>
-      <b>Planner</b>
-      <small>Plans and to-dos</small>
+      <span class="tile-text"><b>Planner</b><small>Plans and to-dos</small></span>
     </a>
     <a class="tile" href="{{ url_for('movies_page') }}">
       <span class="tile-ico" aria-hidden="true">🎬</span>
-      <b>Movies</b>
-      <small>Watch together</small>
+      <span class="tile-text"><b>Movies</b><small>Watch together</small></span>
     </a>
   </nav>
 
@@ -80,59 +80,144 @@
       {% endif %}
     </section>
 
-    <section class="panel pics" aria-label="Schedule pictures">
+    <section class="panel sched" aria-label="Schedule">
       <div class="panel-head">
         <div>
-          <h2>Schedule pictures</h2>
-          <p class="panel-sub">Tap a picture to open it full size.</p>
+          <h2>Our schedule</h2>
+          <p class="panel-sub">Add your classes once. The schedule builds itself.</p>
         </div>
-        <nav class="tabs" aria-label="Whose schedule">
-          {% for key, label in tabs %}
-            <a href="{{ url_for('schedule_page', who=key) if key else url_for('schedule_page') }}" class="{{ 'on' if view == key }}">{{ label }}</a>
-          {% endfor %}
-        </nav>
+        <div class="head-tools">
+          <nav class="tabs" aria-label="Whose schedule">
+            {% for key, label in tabs %}
+              <a href="{{ url_for('schedule_page', who=key) if key else url_for('schedule_page') }}" class="{{ 'on' if view == key }}">{{ label }}</a>
+            {% endfor %}
+          </nav>
+          <button type="button" class="primary post-btn js-add">＋ Add class</button>
+        </div>
       </div>
 
-      {% if pics %}
-        <div class="picgrid">
-          {% for p in pics %}
-            <figure class="pic">
-              <a href="{{ url_for('schedule_pic_view', pic_id=p['id']) }}" target="_blank" rel="noopener" aria-label="Open {{ p['owner'] }}’s schedule picture full size">
-                <img src="{{ url_for('schedule_pic_view', pic_id=p['id']) }}" alt="{{ p['owner'] }}’s schedule" loading="lazy">
-              </a>
-              <figcaption>
-                <span><span class="chip {{ p['owner']|lower }}">{{ p['owner'] }}</span>{% if p['label'] %} {{ p['label'] }}{% endif %}{% if p['date'] %} · {{ p['date'] }}{% endif %}</span>
-                <form class="inline" method="post" action="{{ url_for('schedule_pic_delete', pic_id=p['id']) }}" onsubmit="return confirm('Delete this picture?')">
-                  <input type="hidden" name="view" value="{{ view }}">
-                  <button type="submit" class="del" aria-label="Delete picture">Delete</button>
-                </form>
-              </figcaption>
-            </figure>
+      {% if board['total'] %}
+
+        {# Laptop: the weekly timetable #}
+        <div class="wk" style="--n: {{ board['days']|length }}; --hrs: {{ board['hrs'] }}">
+          <div class="wk-head">
+            <span></span>
+            {% for d in board['days'] %}
+              <span class="wk-day{{ ' today' if d['today'] }}">{{ d['short'] }}</span>
+            {% endfor %}
+          </div>
+          <div class="wk-body">
+            <div class="wk-hours" aria-hidden="true">
+              {% for h in board['hours'] %}<span style="top: {{ h['top'] }}%">{{ h['label'] }}</span>{% endfor %}
+            </div>
+            {% for d in board['days'] %}
+              <div class="wk-col{{ ' today' if d['today'] }}">
+                {% for c in d['classes'] %}
+                  <button type="button" class="blk {{ c['owner']|lower }}" style="top: {{ c['top'] }}%; height: {{ c['height'] }}%; left: {{ c['left'] }}%; width: calc({{ c['width'] }}% - 4px)" {{ data(c) }} title="{{ c['subject'] }} · {{ c['time_label'] }}">
+                    <b>{{ c['subject'] }}</b>
+                    <small>{{ c['time_label'] }}</small>
+                    {% if c['room'] %}<small>{{ c['room'] }}</small>{% endif %}
+                  </button>
+                {% endfor %}
+                {% if d['today'] and board['now_top'] is not none %}
+                  <i class="wk-now" style="top: {{ board['now_top'] }}%"></i>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+
+        {# Phone: pick a day, see its classes #}
+        <div class="dl">
+          <div class="dl-chips" role="tablist" aria-label="Days">
+            {% for d in board['days'] %}
+              <button type="button" class="dchip{{ ' on' if d['index'] == board['start_day'] }}" data-d="{{ d['index'] }}">{{ d['short'] }}{% if d['classes'] %}<i>{{ d['classes']|length }}</i>{% endif %}</button>
+            {% endfor %}
+          </div>
+          {% for d in board['days'] %}
+            <ul class="dl-list{{ ' on' if d['index'] == board['start_day'] }}" data-d="{{ d['index'] }}">
+              {% for c in d['classes'] %}
+                <li>
+                  <button type="button" class="dl-item {{ c['owner']|lower }} {{ c['status'] }}" {{ data(c) }}>
+                    <span class="dl-time"><b>{{ c['start_label'] }}</b><small>{{ c['end_label'] }}</small></span>
+                    <span class="dl-what">
+                      <b>{{ c['subject'] }}{% if c['status'] %}<i class="st {{ c['status'] }}">{{ c['status']|capitalize }}</i>{% endif %}</b>
+                      <small><span class="chip {{ c['owner']|lower }}">{{ c['owner'] }}</span>{% if c['room'] %} · {{ c['room'] }}{% endif %}</small>
+                    </span>
+                  </button>
+                </li>
+              {% else %}
+                <li class="empty">No classes on {{ d['name'] }}.</li>
+              {% endfor %}
+            </ul>
           {% endfor %}
         </div>
-      {% else %}
-        <p class="empty">No pictures yet. Post the first one below.</p>
-      {% endif %}
 
-      <details class="edit-class pic-add">
-        <summary>＋ Post a picture</summary>
-        <form class="sform" method="post" action="{{ url_for('schedule_pic_upload') }}" enctype="multipart/form-data" id="picForm">
-          <input type="hidden" name="view" value="{{ view }}">
-          <label class="wide">Picture (JPG, PNG or WebP, up to 10 MB)
-            <input type="file" name="pics" accept="image/jpeg,image/png,image/webp" multiple required>
-          </label>
-          <label class="wide">Label
-            <input type="text" name="label" maxlength="60" placeholder="optional, like Week of Nov 3" autocomplete="off">
-          </label>
-          <div class="btns">
-            <button type="submit" class="primary" id="picBtn">Post</button>
-          </div>
-        </form>
-      </details>
+      {% else %}
+        <div class="no-pics">
+          <p class="empty">No classes yet. Add one and the schedule appears here.</p>
+          <button type="button" class="primary js-add">＋ Add your first class</button>
+        </div>
+      {% endif %}
     </section>
 
   </div>
 </main>
+
+<dialog class="postdlg" id="classDlg">
+  <div class="dlg-head">
+    <h3 id="dlgTitle">Add a class</h3>
+    <button type="button" class="js-close" aria-label="Close">✕</button>
+  </div>
+  <form class="sform" method="post" id="classForm"
+        action="{{ url_for('schedule_add') }}"
+        data-add="{{ url_for('schedule_add') }}"
+        data-edit="{{ url_for('schedule_edit', class_id='__ID__') }}"
+        data-del="{{ url_for('schedule_delete', class_id='__ID__') }}">
+    <input type="hidden" name="view" value="{{ view }}">
+
+    <label class="wide">Whose class
+      <select name="owner" id="fOwner">
+        {% for n in names %}<option value="{{ n }}">{{ n }}</option>{% endfor %}
+      </select>
+    </label>
+
+    <div class="wide" id="daysAdd">
+      <span class="lbl">Days</span>
+      <div class="daypick">
+        {% for d in day_names %}
+          <label class="dp"><input type="checkbox" name="day" value="{{ loop.index0 }}"><span>{{ d[:3] }}</span></label>
+        {% endfor %}
+        <button type="button" class="quick" id="pickWeekdays">Mon–Fri</button>
+      </div>
+    </div>
+
+    <label class="wide" id="dayEdit" hidden>Day
+      <select name="day" id="daySel" disabled>
+        {% for d in day_names %}<option value="{{ loop.index0 }}">{{ d }}</option>{% endfor %}
+      </select>
+    </label>
+
+    <label>Starts
+      <input type="time" name="start" id="fStart" required>
+    </label>
+    <label>Ends
+      <input type="time" name="end" id="fEnd" required>
+    </label>
+    <label class="wide">Subject
+      <input type="text" name="subject" id="fSubject" maxlength="80" placeholder="e.g. Math" autocomplete="off" required>
+    </label>
+    <label class="wide">Room
+      <input type="text" name="room" id="fRoom" maxlength="40" placeholder="optional" autocomplete="off">
+    </label>
+
+    <div class="btns">
+      <button type="submit" class="primary" id="dlgSave">Add class</button>
+      <button type="submit" class="del" id="dlgDel" formnovalidate hidden onclick="return confirm('Delete this class?')">Delete</button>
+      <button type="button" class="js-close">Cancel</button>
+    </div>
+  </form>
+</dialog>
 
 <script>
   // Greets you by the time of day on your own device
@@ -143,27 +228,85 @@
     if (el) el.textContent = part + ', ' + {{ me|tojson }} + '. Here’s everything for the two of you.';
   })();
 
-  // Keeps your place on the page after posting or deleting a picture
-  document.addEventListener('submit', function () {
-    try { sessionStorage.setItem('scheduleY', String(window.scrollY)); } catch (e) {}
+  // The notes ("Pick at least one day.") fade away on their own
+  document.querySelectorAll('.note').forEach(function (n) {
+    setTimeout(function () { n.remove(); }, 5000);
   });
-  try {
-    var y = sessionStorage.getItem('scheduleY');
-    if (y !== null) {
-      window.scrollTo(0, Number(y));
-      sessionStorage.removeItem('scheduleY');
-    }
-  } catch (e) {}
 
-  // Stops double posting while a picture uploads
-  var picForm = document.getElementById('picForm');
-  if (picForm) {
-    picForm.addEventListener('submit', function () {
-      var btn = document.getElementById('picBtn');
-      btn.disabled = true;
-      btn.textContent = 'Posting…';
+  // Phone: choose a day
+  var curDay = {{ board['start_day'] }};
+  document.querySelectorAll('.dchip').forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      curDay = Number(chip.dataset.d);
+      document.querySelectorAll('.dchip').forEach(function (c) { c.classList.toggle('on', c === chip); });
+      document.querySelectorAll('.dl-list').forEach(function (l) {
+        l.classList.toggle('on', l.dataset.d === chip.dataset.d);
+      });
     });
-  }
+  });
+
+  // The add / change pop-up
+  (function () {
+    var dlg = document.getElementById('classDlg');
+    var form = document.getElementById('classForm');
+    var title = document.getElementById('dlgTitle');
+    var daysAdd = document.getElementById('daysAdd');
+    var checks = daysAdd.querySelectorAll('input');
+    var dayEdit = document.getElementById('dayEdit');
+    var daySel = document.getElementById('daySel');
+    var save = document.getElementById('dlgSave');
+    var del = document.getElementById('dlgDel');
+    var ME = {{ me|tojson }};
+
+    function mode(edit) {
+      daysAdd.hidden = edit;
+      checks.forEach(function (c) { c.disabled = edit; });
+      dayEdit.hidden = !edit;
+      daySel.disabled = !edit;
+      del.hidden = !edit;
+      title.textContent = edit ? 'Change this class' : 'Add a class';
+      save.textContent = edit ? 'Save changes' : 'Add class';
+    }
+
+    function openAdd() {
+      mode(false);
+      form.action = form.dataset.add;
+      document.getElementById('fOwner').value = ME;
+      checks.forEach(function (c) { c.checked = Number(c.value) === curDay; });
+      document.getElementById('fStart').value = '08:00';
+      document.getElementById('fEnd').value = '09:00';
+      document.getElementById('fSubject').value = '';
+      document.getElementById('fRoom').value = '';
+      dlg.showModal();
+      document.getElementById('fSubject').focus();
+    }
+
+    function openEdit(el) {
+      var d = el.dataset;
+      mode(true);
+      form.action = form.dataset.edit.replace('__ID__', d.id);
+      del.formAction = form.dataset.del.replace('__ID__', d.id);
+      document.getElementById('fOwner').value = d.owner;
+      daySel.value = d.day;
+      document.getElementById('fStart').value = d.start;
+      document.getElementById('fEnd').value = d.end;
+      document.getElementById('fSubject').value = d.subject;
+      document.getElementById('fRoom').value = d.room;
+      dlg.showModal();
+    }
+
+    document.querySelectorAll('.js-add').forEach(function (b) { b.addEventListener('click', openAdd); });
+    document.querySelectorAll('.blk, .dl-item').forEach(function (b) {
+      b.addEventListener('click', function () { openEdit(b); });
+    });
+    document.getElementById('pickWeekdays').addEventListener('click', function () {
+      checks.forEach(function (c) { c.checked = Number(c.value) < 5; });
+    });
+    dlg.querySelectorAll('.js-close').forEach(function (b) {
+      b.addEventListener('click', function () { dlg.close(); });
+    });
+    dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
+  })();
 </script>
 </body>
 </html>

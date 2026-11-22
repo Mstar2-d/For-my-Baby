@@ -2812,3 +2812,416 @@ textarea.rev-text:focus {
     align-self: auto;
   }
 }
+
+/* ==========================================================================
+   22. AUTOMATIC SCHEDULE
+   The weekly timetable (laptops) and the day-by-day list (phones).
+   ========================================================================== */
+
+.sched .panel-sub {
+  font-size: 0.85rem;
+}
+
+/* Laptop timetable: hidden on phones */
+.wk {
+  display: none;
+}
+
+.dl {
+  display: block;
+}
+
+@media (min-width: 900px) {
+  .wk {
+    display: flex;
+    flex-direction: column;
+    min-height: 380px;
+    --hour-w: 46px;
+  }
+
+  .dl {
+    display: none;
+  }
+}
+
+.wk-head,
+.wk-body {
+  display: grid;
+  grid-template-columns: var(--hour-w) repeat(var(--n), minmax(0, 1fr));
+}
+
+.wk-head {
+  flex: none;
+  margin-bottom: 4px;
+}
+
+.wk-day {
+  padding: 4px 0;
+  text-align: center;
+  font: 700 0.78rem var(--sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.wk-day.today {
+  color: #fff;
+}
+
+.wk-day.today::after {
+  content: "";
+  display: block;
+  width: 22px;
+  height: 3px;
+  margin: 3px auto 0;
+  background: var(--accent-grad);
+  border-radius: 999px;
+}
+
+.wk-body {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 340px;
+  padding: 9px 0;
+}
+
+.wk-hours {
+  position: relative;
+}
+
+.wk-hours span {
+  position: absolute;
+  right: 8px;
+  transform: translateY(-50%);
+  font-size: 0.68rem;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+/* The day columns. The lines are the hours. */
+.wk-col {
+  position: relative;
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
+  background-image: linear-gradient(rgba(255, 255, 255, 0.12) 1px, transparent 1px);
+  background-size: 100% calc(100% / var(--hrs));
+}
+
+.wk-col.today {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+/* One class, as a block placed at its time */
+.blk {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 1px;
+  min-height: 0;
+  margin-left: 2px;
+  padding: 4px 7px;
+  overflow: hidden;
+  text-align: left;
+  font: inherit;
+  line-height: 1.2;
+  color: #fff;
+  background: rgba(143, 193, 255, 0.28);
+  border: 1px solid rgba(143, 193, 255, 0.5);
+  border-left: 3px solid #8fc1ff;
+  border-radius: 8px;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.blk.mariah {
+  background: rgba(255, 156, 207, 0.28);
+  border-color: rgba(255, 156, 207, 0.5);
+  border-left-color: #ff9ccf;
+}
+
+.blk:hover {
+  z-index: 3;
+  transform: none;
+  background: rgba(143, 193, 255, 0.4);
+  filter: brightness(1.15);
+}
+
+.blk.mariah:hover {
+  background: rgba(255, 156, 207, 0.4);
+}
+
+.blk b,
+.blk small {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.blk b {
+  font-size: 0.76rem;
+}
+
+.blk small {
+  font-size: 0.66rem;
+  opacity: 0.88;
+}
+
+/* The line that shows the time right now */
+.wk-now {
+  position: absolute;
+  left: -2px;
+  right: 0;
+  z-index: 2;
+  height: 2px;
+  background: #ff5f8f;
+  box-shadow: 0 0 8px rgba(255, 95, 143, 0.8);
+  pointer-events: none;
+}
+
+.wk-now::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: -3px;
+  width: 8px;
+  height: 8px;
+  background: #ff5f8f;
+  border-radius: 50%;
+}
+
+/* Phone: pick a day, then see its classes */
+.dl-chips {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 12px;
+  padding-bottom: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.dl-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.dchip {
+  flex: 1 0 auto;
+  gap: 5px;
+  padding: 8px 14px;
+  font-size: 0.85rem;
+}
+
+.dchip i {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: 0.7rem;
+  font-style: normal;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+}
+
+.dchip.on {
+  background: var(--accent-grad);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.dl-list {
+  display: none;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dl-list.on {
+  display: grid;
+}
+
+.dl-item {
+  --c: #c9b8ff;
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr);
+  gap: 4px 12px;
+  align-items: start;
+  justify-content: stretch;
+  width: 100%;
+  padding: 10px 12px;
+  text-align: left;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--glass-edge);
+  border-left: 5px solid var(--c);
+  border-radius: 12px;
+}
+
+.dl-item.maryan { --c: #8fc1ff; }
+.dl-item.mariah { --c: #ff9ccf; }
+
+.dl-item:hover {
+  transform: none;
+}
+
+.dl-item.done {
+  opacity: 0.55;
+}
+
+.dl-item.now {
+  background: rgba(255, 255, 255, 0.22);
+  box-shadow: 0 0 0 2px var(--c);
+}
+
+.dl-time b,
+.dl-what b {
+  display: block;
+  line-height: 1.25;
+}
+
+.dl-time b {
+  font-size: 0.95rem;
+}
+
+.dl-what b {
+  font-size: 1.05rem;
+}
+
+.dl-time small,
+.dl-what small {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.dl-what {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Now / Next / Done tags */
+.st {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 9px;
+  font-size: 0.72rem;
+  font-style: normal;
+  font-weight: 700;
+  vertical-align: middle;
+  border-radius: 999px;
+}
+
+.st.now  { background: var(--seal); }
+.st.next { color: #2b2350; background: rgba(255, 255, 255, 0.92); }
+.st.done { background: rgba(255, 255, 255, 0.22); }
+
+/* The add / change pop-up: tick the days */
+.lbl {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.daypick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.dp {
+  position: relative;
+}
+
+.dp input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.dp span {
+  display: inline-block;
+  min-width: 46px;
+  padding: 8px 10px;
+  text-align: center;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--glass-edge);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.dp input:checked + span {
+  background: var(--accent-grad);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.dp input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.quick {
+  padding: 8px 14px;
+  font-size: 0.8rem;
+}
+
+/* ----- Laptop: the timetable shares the screen with the counter ----- */
+
+@media (min-width: 900px) and (min-height: 560px) {
+  body.fit .dash {
+    grid-template-columns: 300px minmax(0, 1fr);
+  }
+
+  body.fit .sched {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    margin: 0;
+    padding: 16px 18px;
+  }
+
+  body.fit .sched .panel-head {
+    flex: none;
+    margin-bottom: 10px;
+  }
+
+  body.fit .sched h2 {
+    font-size: 1.4rem;
+  }
+
+  body.fit .wk {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+
+  body.fit .wk-body {
+    min-height: 0;
+  }
+}
+
+@media (max-width: 700px) {
+  .sched {
+    padding: 16px 14px;
+  }
+
+  .dl-item {
+    grid-template-columns: 70px minmax(0, 1fr);
+  }
+}
+
+@media print {
+  .dchip,
+  .js-add {
+    display: none;
+  }
+}

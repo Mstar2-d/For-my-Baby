@@ -13,7 +13,6 @@ import db
 import drive_store
 import movies
 import planner
-import schedule_pics
 import series
 import timetable
 import together
@@ -26,7 +25,7 @@ HER_NAME = "Mariah"
 MY_NAME = "Maryan"
 MAX_REPLY = 2000   # longest reply, in characters
 
-# The tabs on the dashboard: web address word -> whose pictures to show
+# The tabs on the dashboard: web address word -> whose classes to show
 WHO_FILTERS = {"maryan": MY_NAME, "mariah": HER_NAME}
 
 # The password decides who gets in.
@@ -159,7 +158,7 @@ def home():
     return redirect(url_for("schedule_page"))
 
 
-# ---------- Dashboard (Maryan and Mariah) ----------
+# ---------- Dashboard and the automatic schedule (Maryan and Mariah) ----------
 
 def schedule_url():
     """Goes back to the dashboard, keeping whichever tab was open."""
@@ -184,7 +183,6 @@ def schedule_page():
     return render_template(
         "schedule.html",
         board=timetable.board(WHO_FILTERS.get(view)),
-        pics=schedule_pics.list_pics(WHO_FILTERS.get(view)),
         together=together.info(),
         view=view,
         tabs=[("", "Both"), ("maryan", MY_NAME), ("mariah", HER_NAME)],
@@ -199,12 +197,11 @@ def schedule_page():
 def schedule_add():
     error = timetable.add_class(
         class_owner(),
-        request.form.get("day", ""),
+        request.form.getlist("day"),
         request.form.get("start", ""),
         request.form.get("end", ""),
         request.form.get("subject", ""),
         request.form.get("room", ""),
-        request.form.get("notes", ""),
     )
     if error:
         flash(error)
@@ -222,7 +219,6 @@ def schedule_edit(class_id):
         request.form.get("end", ""),
         request.form.get("subject", ""),
         request.form.get("room", ""),
-        request.form.get("notes", ""),
     )
     if error:
         flash(error)
@@ -233,63 +229,6 @@ def schedule_edit(class_id):
 @login_required
 def schedule_delete(class_id):
     timetable.delete_class(class_id)
-    return redirect(schedule_url())
-
-
-# ---------- Schedule pictures (Maryan and Mariah) ----------
-
-@app.post("/schedule/pics/upload")
-@login_required
-def schedule_pic_upload():
-    who = who_is_logged_in()
-    label = request.form.get("label", "")
-    files = [f for f in request.files.getlist("pics") if f and f.filename]
-    if not files:
-        flash("Choose a picture first.")
-        return redirect(schedule_url())
-
-    added = skipped = 0
-    for f in files:
-        try:
-            schedule_pics.save_pic(f.read(), who, label)
-            added += 1
-        except schedule_pics.BadImage:
-            skipped += 1
-        except Exception:
-            app.logger.exception("Schedule picture upload failed")
-            flash("Couldn’t save the picture. Please try again in a moment.")
-            return redirect(schedule_url())
-
-    if added:
-        flash(f"{added} {'picture' if added == 1 else 'pictures'} posted.")
-    if skipped:
-        flash(f"{skipped} skipped. Only JPG, PNG or WebP pictures up to {schedule_pics.MAX_MB} MB work.")
-    return redirect(schedule_url())
-
-
-@app.get("/schedule/pics/<pic_id>")
-@login_required
-def schedule_pic_view(pic_id):
-    try:
-        data = schedule_pics.get_pic(pic_id)
-    except Exception:
-        app.logger.exception("Could not load a schedule picture")
-        data = None
-    if data is None:
-        abort(404)
-    response = Response(data, mimetype="image/jpeg")
-    response.headers["Cache-Control"] = "private, max-age=86400"
-    return response
-
-
-@app.post("/schedule/pics/delete/<pic_id>")
-@login_required
-def schedule_pic_delete(pic_id):
-    try:
-        schedule_pics.delete_pic(pic_id)
-    except Exception:
-        app.logger.exception("Could not delete a schedule picture")
-        flash("Couldn’t delete that picture. Please try again.")
     return redirect(schedule_url())
 
 
@@ -399,14 +338,6 @@ def spark():
 def delete_letter(letter_id):
     db.delete_letter(letter_id)
     return redirect(url_for("letters_home"))
-
-
-# ---------- Database check (temporary: delete this when you're done testing) ----------
-
-@app.get("/dbcheck")
-@role_required("writer")
-def dbcheck():
-    return f"Database: {db.engine.dialect.name} | Letters: {len(db.load_letters())}"
 
 
 # ---------- Planner (Maryan and Mariah) ----------
@@ -583,6 +514,7 @@ def series_delete(show_id):
     series.delete_show(show_id)
     return redirect(url_for("movies_page"))
 
+
 @app.post("/movies/series/review/<show_id>")
 @login_required
 def series_review(show_id):
@@ -602,6 +534,7 @@ def series_review(show_id):
 def series_review_delete(review_id):
     series.delete_review(review_id, who_is_logged_in())
     return redirect(url_for("movies_page"))
+
 
 # ---------- Gallery (Maryan and Mariah) ----------
 
@@ -685,9 +618,7 @@ def delete_photo(photo_id):
 
 @app.errorhandler(413)
 def too_big(error):
-    flash("That upload is too large. Try fewer or smaller pictures at a time.")
-    if request.path.startswith("/schedule"):
-        return redirect(url_for("schedule_page"))
+    flash("That upload is too large. Try fewer or smaller photos at a time.")
     return redirect(url_for("gallery"))
 
 
