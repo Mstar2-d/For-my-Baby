@@ -16,6 +16,7 @@ import planner
 import series
 import timetable
 import together
+import goals
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "local-dev-key-change-me")
@@ -535,6 +536,47 @@ def series_review_delete(review_id):
     series.delete_review(review_id, who_is_logged_in())
     return redirect(url_for("movies_page"))
 
+# ---------- Our goals (Maryan and Mariah) ----------
+
+@app.get("/goals")
+@login_required
+def goals_page():
+    return render_template(
+        "goals.html",
+        board=goals.board(),
+        cats=goals.CATEGORIES,
+        today=planner.today().isoformat(),
+        me=who_is_logged_in(),
+    )
+
+
+@app.post("/goals/add")
+@login_required
+def goals_add():
+    error = goals.add_goal(
+        request.form.get("title", ""),
+        request.form.get("category", ""),
+        request.form.get("target", ""),
+        who_is_logged_in(),
+    )
+    if error:
+        flash(error)
+    return redirect(url_for("goals_page"))
+
+
+@app.post("/goals/toggle/<goal_id>")
+@login_required
+def goals_toggle(goal_id):
+    if goals.toggle_goal(goal_id, who_is_logged_in()):
+        flash("Goal achieved! 🎉 So proud of you two.")
+    return redirect(url_for("goals_page"))
+
+
+@app.post("/goals/delete/<goal_id>")
+@login_required
+def goals_delete(goal_id):
+    goals.delete_goal(goal_id)
+    return redirect(url_for("goals_page"))
 
 # ---------- Gallery (Maryan and Mariah) ----------
 

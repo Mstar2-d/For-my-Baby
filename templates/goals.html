@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Our Goals</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;600&family=Cormorant+Garamond:ital,wght@0,500;1,500;1,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+{# One goal on the list #}
+{% macro row(g) %}
+  <li class="task goal{{ ' done' if g['done'] }}">
+    <form class="inline" method="post" action="{{ url_for('goals_toggle', goal_id=g['id']) }}">
+      <button type="submit" class="check" aria-label="{{ 'Mark as not achieved' if g['done'] else 'Mark as achieved' }}">{% if g['done'] %}✓{% endif %}</button>
+    </form>
+    <div class="what">
+      <span class="title">{{ g['title'] }}</span>
+      <div class="goal-meta">
+        <span class="cat">{{ g['emoji'] }} {{ g['category'] }}</span>
+        {% if g['done'] %}
+          <span class="due ok">{{ g['achieved'] }}</span>
+        {% elif g['due'] %}
+          <span class="due{{ ' late' if g['due']['late'] }}">{{ g['due']['date'] }} · {{ g['due']['text'] }}</span>
+        {% endif %}
+        <span class="by">added by {{ g['by'] }}</span>
+      </div>
+    </div>
+    <form class="inline" method="post" action="{{ url_for('goals_delete', goal_id=g['id']) }}" onsubmit="return confirm('Delete this goal?')">
+      <button type="submit" class="x" aria-label="Delete goal">Delete</button>
+    </form>
+  </li>
+{% endmacro %}
+
+<main>
+  <p class="who"><a href="{{ url_for('schedule_page') }}">Back to dashboard</a> · <a href="{{ url_for('logout') }}">Log out</a></p>
+  <h1>Our Goals</h1>
+  <p class="sub">Things we want to do, one tick at a time.</p>
+
+  <section class="panel goal-sum" aria-label="Progress">
+    <div class="ring" style="--p: {{ board['percent'] }}">
+      <div class="ring-in"><span class="goal-pct">{{ board['percent'] }}%</span></div>
+    </div>
+    <div>
+      <p class="count-label">Our goals</p>
+      <p class="goal-count"><b>{{ board['done_count'] }}</b> of {{ board['total'] }} achieved</p>
+      <p class="count-next">
+        {% if board['total'] == 0 %}Add the first thing you want to do together.
+        {% elif board['open_count'] == 0 %}Everything achieved. Time to dream bigger!
+        {% else %}{{ board['open_count'] }} still to go. One at a time.{% endif %}
+      </p>
+    </div>
+  </section>
+
+  <form class="add" method="post" action="{{ url_for('goals_add') }}">
+    <input type="text" name="title" placeholder="A goal for us, like “Visit Baguio together”" maxlength="160" autocomplete="off" required aria-label="Goal">
+    <select name="category" aria-label="Category">
+      {% for key, c in cats.items() %}<option value="{{ key }}">{{ c[1] }} {{ c[0] }}</option>{% endfor %}
+    </select>
+    <input type="date" name="target" min="{{ today }}" aria-label="Target date (optional)" title="Target date (optional)">
+    <button type="submit" class="primary">Add</button>
+  </form>
+  <p class="panel-sub" style="text-align:center">The target date is optional.</p>
+
+  {% with messages = get_flashed_messages() %}
+    {% for m in messages %}
+      <p class="note" role="status">{{ m }}</p>
+    {% endfor %}
+  {% endwith %}
+
+  {% if not board['total'] %}
+    <p class="empty" style="text-align:center;margin-top:32px">No goals yet. Add the first one above.</p>
+  {% endif %}
+
+  {% if board['open'] %}
+    <h2>To achieve</h2>
+    <ul class="tasks">
+      {% for g in board['open'] %}{{ row(g) }}{% endfor %}
+    </ul>
+  {% endif %}
+
+  {% if board['done'] %}
+    <h2>Achieved 🎉</h2>
+    <ul class="tasks">
+      {% for g in board['done'] %}{{ row(g) }}{% endfor %}
+    </ul>
+  {% endif %}
+</main>
+
+<script>
+  // Keeps your place on the page after ticking or deleting a goal
+  document.addEventListener('submit', function () {
+    try { sessionStorage.setItem('goalsY', String(window.scrollY)); } catch (e) {}
+  });
+  try {
+    var y = sessionStorage.getItem('goalsY');
+    if (y !== null) {
+      window.scrollTo(0, Number(y));
+      sessionStorage.removeItem('goalsY');
+    }
+  } catch (e) {}
+</script>
+</body>
+</html>
