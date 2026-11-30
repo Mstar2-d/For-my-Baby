@@ -100,13 +100,33 @@ def who_is_logged_in():
     return MY_NAME if session.get("role") == "writer" else HER_NAME
 
 
+def other_name():
+    """The person you write to: Maryan writes to Mariah, and Mariah writes to Maryan."""
+    return HER_NAME if who_is_logged_in() == MY_NAME else MY_NAME
+
+
 def form_letter():
     return {
         "id": request.form.get("id", ""),
-        "to": HER_NAME,      # always Mariah, whatever the form sends
-        "sender": MY_NAME,   # always Maryan, whatever the form sends
+        "to": other_name(),
+        "sender": who_is_logged_in(),
         "body": request.form.get("body", ""),
     }
+
+
+def compose(letter=None, message=None):
+    """The page where a letter is written (or changed)."""
+    me = who_is_logged_in()
+    letter = letter or {"id": "", "to": other_name(), "sender": me, "body": ""}
+    return render_template(
+        "write.html",
+        letter=letter,
+        message=message,
+        today=long_date(),
+        words=len(letter["body"].split()),
+        me=me,
+        other=other_name(),
+    )
 
 
 def page(letter=None, sealed=False, message=None):
@@ -233,113 +253,110 @@ def schedule_delete(class_id):
     return redirect(schedule_url())
 
 
-# ---------- Letters: the writer's page (Maryan) ----------
+# ---------- Letters (Maryan and Mariah write to each other) ----------
 
 @app.get("/letters")
 @login_required
 def letters_home():
-    if session.get("role") == "reader":
-        return redirect(url_for("read_list"))
-    return page(sealed=request.args.get("sealed") == "1")
-
-
-# ---------- Reader (Mariah) ----------
-
-@app.get("/read")
-@role_required("reader")
-def read_list():
+    me = who_is_logged_in()
+    everything = db.load_letters()
     return render_template(
-        "read.html",
-        letters=db.load_letters(),
-        letter=None,
-        replies=[],
+        "letters.html",
+        inbox=[l for l in everything if l["to"] == me],
+        sent=[l for l in everything if l["sender"] == me],
         counts=db.reply_counts(),
-        her=HER_NAME,
-        me=MY_NAME,
+        sealed=request.args.get("sealed") == "1",
+        me=me,
+        other=other_name(),
     )
 
 
-@app.get("/read/<letter_id>")
-@role_required("reader")
-def read_letter(letter_id):
+@app.get("/letters/write")
+@login_required
+def write_page():
+    return compose()
+
+
+@app.get("/letters/write/<letter_id>")
+@login_required
+def edit_letter(letter_id):
     letter = db.get_letter(letter_id)
-    if not letter:
-        return redirect(url_for("read_list"))
-    return render_template(
-        "read.html",
-        letters=db.load_letters(),
-        letter=letter,
-        replies=db.replies_for(letter_id),
-        counts=db.reply_counts(),
-        her=HER_NAME,
-        me=MY_NAME,
-    )
+    if not letter or letter["sender"] != who_is_logged_in():
+        return redirect(url_for("letters_home"))
+    return compose(letter)
 
 
-@app.post("/reply/<letter_id>")
-@role_required("reader")
-def send_reply(letter_id):
-    if not db.get_letter(letter_id):
-        return redirect(url_for("read_list"))
-    body = request.form.get("body", "").strip()[:MAX_REPLY]
-    if body:
-        db.add_reply(letter_id, body, short_date())
-    else:
-        flash("Write your reply first.")
-    return redirect(url_for("read_letter", letter_id=letter_id, _anchor="replies"))
-
-
-@app.post("/reply/delete/<letter_id>/<reply_id>")
-@role_required("reader")
-def remove_reply(letter_id, reply_id):
-    db.delete_reply(letter_id, reply_id)
-    return redirect(url_for("read_letter", letter_id=letter_id, _anchor="replies"))
-
-
-# ---------- Writer (Maryan) ----------
-
-@app.get("/letter/<letter_id>")
-@role_required("writer")
-def open_letter(letter_id):
+@app.get("/letters/<letter_id>")
+@login_required
+def view_letter(letter_id):
     letter = db.get_letter(letter_id)
     if not letter:
         return redirect(url_for("letters_home"))
-    letter["to"] = HER_NAME
-    letter["sender"] = MY_NAME
-    return page(letter)
+    me = who_is_logged_in()
+    return render_template(
+        "letter.html",
+        letter=letter,
+        replies=db.replies_for(letter_id),
+        mine=letter["sender"] == me,
+        me=me,
+    )
 
 
 @app.post("/save")
-@role_required("writer")
+@login_required
 def save_letter():
     letter = form_letter()
     if not letter["body"].strip():
-        return page(letter, message="Write a few words before sealing")
+        return compose(letter, message="Write a few words before sealing")
+
+    # You can only change letters you wrote yourself
+    existing = db.get_letter(letter["id"]) if letter["id"] else None
+    if existing and existing["sender"] != letter["sender"]:
+        letter["id"] = ""
 
     letter["id"] = letter["id"] or uuid.uuid4().hex[:10]
     letter["date"] = short_date()
     db.save_letter(letter)
-
-    # Back to a blank page so you can write the next letter
     return redirect(url_for("letters_home", sealed=1))
 
 
 @app.post("/spark")
-@role_required("writer")
+@login_required
 def spark():
     letter = form_letter()
     prompt = random.choice(SPARKS)
     prefix = letter["body"].rstrip() + "\n\n" if letter["body"].strip() else ""
     letter["body"] = prefix + prompt + " "
-    return page(letter)
+    return compose(letter)
 
 
 @app.post("/delete/<letter_id>")
-@role_required("writer")
+@login_required
 def delete_letter(letter_id):
-    db.delete_letter(letter_id)
+    letter = db.get_letter(letter_id)
+    if letter and letter["sender"] == who_is_logged_in():
+        db.delete_letter(letter_id)
     return redirect(url_for("letters_home"))
 
+
+@app.post("/reply/<letter_id>")
+@login_required
+def send_reply(letter_id):
+    if not db.get_letter(letter_id):
+        return redirect(url_for("letters_home"))
+    body = request.form.get("body", "").strip()[:MAX_REPLY]
+    if body:
+        db.add_reply(letter_id, body, short_date(), who_is_logged_in())
+    else:
+        flash("Write your reply first.")
+    return redirect(url_for("view_letter", letter_id=letter_id, _anchor="replies"))
+
+
+@app.post("/reply/delete/<letter_id>/<reply_id>")
+@login_required
+def remove_reply(letter_id, reply_id):
+    db.delete_reply(letter_id, reply_id, who_is_logged_in())
+    return redirect(url_for("view_letter", letter_id=letter_id, _anchor="replies"))
 
 # ---------- Planner (Maryan and Mariah) ----------
 

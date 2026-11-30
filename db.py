@@ -10,7 +10,7 @@ import uuid
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, inspect, text
 
 OLD_JSON = Path(__file__).with_name("letters.json")
 
@@ -31,7 +31,7 @@ engine = create_engine(_database_url(), pool_pre_ping=True, pool_recycle=300)
 
 
 def _letter(row):
-    """Turns a database row into the dictionary the pages already use."""
+    """Turns a database row into the dictionary the pages use."""
     return {
         "id": row["id"],
         "to": row["to_name"],
@@ -42,7 +42,7 @@ def _letter(row):
 
 
 def init_db():
-    """Creates the tables the first time, and copies in old letters.json if there is one."""
+    """Creates the tables the first time, and updates older ones if needed."""
     with engine.begin() as conn:
         conn.execute(text("""
             CREATE TABLE IF NOT EXISTS letters (
@@ -60,9 +60,15 @@ def init_db():
                 letter_id TEXT NOT NULL,
                 body TEXT NOT NULL,
                 written TEXT NOT NULL,
-                created TEXT NOT NULL
+                created TEXT NOT NULL,
+                author TEXT NOT NULL DEFAULT 'Mariah'
             )
         """))
+        # Replies used to be written only by Mariah, so older ones had no author.
+        # They are marked as hers.
+        columns = {c["name"] for c in inspect(conn).get_columns("replies")}
+        if "author" not in columns:
+            conn.execute(text("ALTER TABLE replies ADD COLUMN author TEXT NOT NULL DEFAULT 'Mariah'"))
     _import_old_letters()
 
 
@@ -148,10 +154,14 @@ def replies_for(letter_id):
     """All replies to one letter, oldest first."""
     with engine.connect() as conn:
         rows = conn.execute(
-            text("SELECT id, body, written FROM replies WHERE letter_id = :id ORDER BY created ASC"),
+            text("""SELECT id, body, written, author FROM replies
+                    WHERE letter_id = :id ORDER BY created ASC"""),
             {"id": letter_id},
         ).mappings().all()
-    return [{"id": r["id"], "body": r["body"], "date": r["written"]} for r in rows]
+    return [
+        {"id": r["id"], "body": r["body"], "date": r["written"], "author": r["author"]}
+        for r in rows
+    ]
 
 
 def reply_counts():
@@ -163,24 +173,27 @@ def reply_counts():
     return {r["letter_id"]: r["n"] for r in rows}
 
 
-def add_reply(letter_id, body, written):
+def add_reply(letter_id, body, written, author):
     with engine.begin() as conn:
         conn.execute(
-            text("""INSERT INTO replies (id, letter_id, body, written, created)
-                    VALUES (:id, :letter_id, :body, :written, :created)"""),
+            text("""INSERT INTO replies (id, letter_id, body, written, created, author)
+                    VALUES (:id, :letter_id, :body, :written, :created, :author)"""),
             {
                 "id": uuid.uuid4().hex,
                 "letter_id": letter_id,
                 "body": body,
                 "written": written,
                 "created": datetime.now().isoformat(),
+                "author": author,
             },
         )
 
 
-def delete_reply(letter_id, reply_id):
+def delete_reply(letter_id, reply_id, author):
+    """You can only delete your own replies."""
     with engine.begin() as conn:
         conn.execute(
-            text("DELETE FROM replies WHERE id = :id AND letter_id = :letter_id"),
-            {"id": reply_id, "letter_id": letter_id},
+            text("""DELETE FROM replies
+                    WHERE id = :id AND letter_id = :letter_id AND author = :author"""),
+            {"id": reply_id, "letter_id": letter_id, "author": author},
         )

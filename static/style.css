@@ -3356,3 +3356,26 @@ textarea.rev-text:focus {
     min-width: 0;
   }
 }
+/* ==========================================================================
+   25. TWO-WAY LETTERS
+   ========================================================================== */
+
+/* The "Write a letter" button and the buttons under an open letter */
+.bar form {
+  margin: 0;
+}
+
+/* The count next to "For you" and "You sent" */
+h2 .lcount {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  margin-left: 10px;
+  padding: 0 9px;
+  font: 700 0.82rem var(--sans);
+  vertical-align: middle;
+  text-shadow: none;
+  background: var(--accent-grad);
+  border-radius: 999px;
+}

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Letters</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;600&family=Cormorant+Garamond:ital,wght@0,500;1,500;1,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<main>
+  <p class="who">Signed in as {{ me }} · <a href="{{ url_for('schedule_page') }}">Back to dashboard</a> · <a href="{{ url_for('logout') }}">Log out</a></p>
+  <h1>Letters</h1>
+  <p class="sub">Everything we’ve written to each other.</p>
+
+  <div class="bar l-top">
+    <form method="get" action="{{ url_for('write_page') }}">
+      <button type="submit" class="primary">✍️ Write a letter to {{ other }}</button>
+    </form>
+  </div>
+
+  <h2>For you <span class="lcount">{{ inbox|length }}</span></h2>
+  <div class="shelf">
+    {% for l in inbox %}
+      <div class="item">
+        <div class="dot"></div>
+        <a class="t" href="{{ url_for('view_letter', letter_id=l['id']) }}" style="color:inherit;text-decoration:none">
+          <b>From {{ l['sender'] }} · {{ l['date'] }}{% if counts.get(l['id']) %}<small class="badge">💬 {{ counts[l['id']] }}</small>{% endif %}</b>
+          <span>{{ l['body']|replace('\n', ' ')|truncate(70, False, '…') }}</span>
+        </a>
+      </div>
+    {% else %}
+      <p class="empty">No letters from {{ other }} yet.</p>
+    {% endfor %}
+  </div>
+
+  <h2>You sent <span class="lcount">{{ sent|length }}</span></h2>
+  <div class="shelf">
+    {% for l in sent %}
+      <div class="item">
+        <div class="dot"></div>
+        <a class="t" href="{{ url_for('view_letter', letter_id=l['id']) }}" style="color:inherit;text-decoration:none">
+          <b>To {{ l['to'] }} · {{ l['date'] }}{% if counts.get(l['id']) %}<small class="badge">💬 {{ counts[l['id']] }}</small>{% endif %}</b>
+          <span>{{ l['body']|replace('\n', ' ')|truncate(70, False, '…') }}</span>
+        </a>
+        <form class="inline" method="post" action="{{ url_for('delete_letter', letter_id=l['id']) }}" onsubmit="return confirm('Delete this letter and its replies for good?')">
+          <button type="submit" aria-label="Delete letter">Delete</button>
+        </form>
+      </div>
+    {% else %}
+      <p class="empty">Letters you send will rest here.</p>
+    {% endfor %}
+  </div>
+</main>
+
+{% if sealed %}
+<div class="seal auto" role="status"><div>♥</div><p>Sealed with love</p></div>
+{% endif %}
+</body>
+</html>
