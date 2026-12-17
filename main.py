@@ -17,6 +17,7 @@ import series
 import timetable
 import together
 import goals
+import notify
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "local-dev-key-change-me")
@@ -311,12 +312,17 @@ def save_letter():
 
     # You can only change letters you wrote yourself
     existing = db.get_letter(letter["id"]) if letter["id"] else None
-    if existing and existing["sender"] != letter["sender"]:
+    is_new = existing is None or existing["sender"] != letter["sender"]
+    if existing and is_new:
         letter["id"] = ""
 
     letter["id"] = letter["id"] or uuid.uuid4().hex[:10]
     letter["date"] = short_date()
     db.save_letter(letter)
+
+    # Tell the other person about a new letter (not about a small change to an old one)
+    if is_new:
+        notify.letter(letter["to"], letter["sender"], letter["id"], request.url_root)
     return redirect(url_for("letters_home", sealed=1))
 
 
@@ -347,6 +353,7 @@ def send_reply(letter_id):
     body = request.form.get("body", "").strip()[:MAX_REPLY]
     if body:
         db.add_reply(letter_id, body, short_date(), who_is_logged_in())
+        notify.reply(other_name(), who_is_logged_in(), letter_id, request.url_root)
     else:
         flash("Write your reply first.")
     return redirect(url_for("view_letter", letter_id=letter_id, _anchor="replies"))
@@ -586,6 +593,7 @@ def goals_add():
 def goals_toggle(goal_id):
     if goals.toggle_goal(goal_id, who_is_logged_in()):
         flash("Goal achieved! 🎉 So proud of you two.")
+        notify.goal(other_name(), who_is_logged_in(), goals.title_of(goal_id), request.url_root)
     return redirect(url_for("goals_page"))
 
 
@@ -594,6 +602,40 @@ def goals_toggle(goal_id):
 def goals_delete(goal_id):
     goals.delete_goal(goal_id)
     return redirect(url_for("goals_page"))
+
+# ---------- Email notifications (Maryan and Mariah) ----------
+
+@app.get("/notifications")
+@login_required
+def notify_page():
+    me = who_is_logged_in()
+    return render_template(
+        "notifications.html",
+        prefs=notify.get_prefs(me),
+        ready=notify.configured(),
+        me=me,
+    )
+
+
+@app.post("/notifications")
+@login_required
+def notify_save():
+    error = notify.save_prefs(
+        who_is_logged_in(),
+        request.form.get("email", ""),
+        "letters" in request.form,
+        "replies" in request.form,
+        "goals" in request.form,
+    )
+    flash(error or "Saved.")
+    return redirect(url_for("notify_page"))
+
+
+@app.post("/notifications/test")
+@login_required
+def notify_test():
+    flash(notify.send_test(who_is_logged_in(), request.url_root))
+    return redirect(url_for("notify_page"))
 
 # ---------- Gallery (Maryan and Mariah) ----------
 

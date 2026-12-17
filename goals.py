@@ -186,3 +186,11 @@ def delete_goal(goal_id):
         return
     with engine.begin() as conn:
         conn.execute(text("DELETE FROM goals WHERE id = :id"), {"id": goal_id})
+
+def title_of(goal_id):
+    """The wording of one goal (used in the email)."""
+    if not SAFE_ID.match(goal_id):
+        return ""
+    with engine.connect() as conn:
+        row = conn.execute(text("SELECT title FROM goals WHERE id = :id"), {"id": goal_id}).first()
+    return row[0] if row else ""

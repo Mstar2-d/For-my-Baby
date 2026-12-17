@@ -3379,3 +3379,129 @@ h2 .lcount {
   background: var(--accent-grad);
   border-radius: 999px;
 }
+
+/* ==========================================================================
+   26. EMAIL NOTIFICATIONS
+   ========================================================================== */
+
+input[type="email"] {
+  min-width: 0;
+  padding: 11px 14px;
+  font: 500 1rem / 1.3 var(--sans);
+  color: var(--text);
+  background: var(--field);
+  border: 1px solid var(--glass-edge);
+  border-radius: 14px;
+}
+
+.notif {
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+.status {
+  margin: 0 0 6px;
+  font-weight: 700;
+}
+
+.status.ok {
+  color: #bff0d2;
+}
+
+.status.off {
+  color: var(--error);
+}
+
+.notif .sform {
+  margin-top: 14px;
+}
+
+/* The three on/off switches */
+.notif .tog-list {
+  display: grid;
+  gap: 8px;
+}
+
+.notif .tog {
+  position: relative;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 10px 14px;
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--r-md);
+  cursor: pointer;
+}
+
+.notif .tog input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+}
+
+.knob {
+  position: relative;
+  flex: none;
+  width: 46px;
+  height: 26px;
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  transition: background 0.2s ease;
+}
+
+.knob::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  background: #fff;
+  border-radius: 50%;
+  transition: transform 0.2s ease;
+}
+
+.notif .tog input:checked + .knob {
+  background: var(--accent-grad);
+}
+
+.notif .tog input:checked + .knob::after {
+  transform: translateX(20px);
+}
+
+.notif .tog input:focus-visible + .knob {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.tog-text b {
+  display: block;
+}
+
+.notif .tog-text small {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+/* The test email button */
+.test-row {
+  margin-top: 16px;
+  padding-top: 14px;
+  text-align: center;
+  border-top: 1px solid var(--glass-edge);
+}
+
+.test-row button:disabled {
+  cursor: not-allowed;
+}
+
+.test-row .panel-sub {
+  margin-top: 8px;
+}
