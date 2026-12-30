@@ -22,6 +22,8 @@ import planner
 import series
 import timetable
 import together
+import goals
+import notify
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "local-dev-key-change-me")
@@ -115,6 +117,7 @@ def who_is_logged_in():
     return MY_NAME if session.get("role") == "writer" else HER_NAME
 
 
+<<<<<<< HEAD
 # ---------- In-app notification bell ----------
 
 def _safe_local_path(target, fallback):
@@ -526,15 +529,35 @@ def cron_monthsary():
             abort(403)
     sent = maybe_send_monthsary_email(force=False)
     return {"ok": True, "sent": sent}
+=======
+def other_name():
+    """The person you write to: Maryan writes to Mariah, and Mariah writes to Maryan."""
+    return HER_NAME if who_is_logged_in() == MY_NAME else MY_NAME
+>>>>>>> 9b12e4830b848d7ad6faaaebb7ca56ae00237940
 
 
 def form_letter():
     return {
         "id": request.form.get("id", ""),
-        "to": HER_NAME,      # always Mariah, whatever the form sends
-        "sender": MY_NAME,   # always Maryan, whatever the form sends
+        "to": other_name(),
+        "sender": who_is_logged_in(),
         "body": request.form.get("body", ""),
     }
+
+
+def compose(letter=None, message=None):
+    """The page where a letter is written (or changed)."""
+    me = who_is_logged_in()
+    letter = letter or {"id": "", "to": other_name(), "sender": me, "body": ""}
+    return render_template(
+        "write.html",
+        letter=letter,
+        message=message,
+        today=long_date(),
+        words=len(letter["body"].split()),
+        me=me,
+        other=other_name(),
+    )
 
 
 def page(letter=None, sealed=False, message=None):
@@ -710,11 +733,12 @@ def schedule_delete(class_id):
     return redirect(schedule_url())
 
 
-# ---------- Letters: the writer's page (Maryan) ----------
+# ---------- Letters (Maryan and Mariah write to each other) ----------
 
 @app.get("/letters")
 @login_required
 def letters_home():
+<<<<<<< HEAD
     if session.get("role") == "reader":
         return redirect(url_for("read_list"))
     try:
@@ -741,16 +765,32 @@ def read_list():
         letters=letters,
         letter=None,
         replies=[],
+=======
+    me = who_is_logged_in()
+    everything = db.load_letters()
+    return render_template(
+        "letters.html",
+        inbox=[l for l in everything if l["to"] == me],
+        sent=[l for l in everything if l["sender"] == me],
+>>>>>>> 9b12e4830b848d7ad6faaaebb7ca56ae00237940
         counts=db.reply_counts(),
-        her=HER_NAME,
-        me=MY_NAME,
+        sealed=request.args.get("sealed") == "1",
+        me=me,
+        other=other_name(),
     )
 
 
-@app.get("/read/<letter_id>")
-@role_required("reader")
-def read_letter(letter_id):
+@app.get("/letters/write")
+@login_required
+def write_page():
+    return compose()
+
+
+@app.get("/letters/write/<letter_id>")
+@login_required
+def edit_letter(letter_id):
     letter = db.get_letter(letter_id)
+<<<<<<< HEAD
     if not letter:
         return redirect(url_for("read_list"))
     letters = db.load_letters()
@@ -809,45 +849,108 @@ def open_letter(letter_id):
     letter["to"] = HER_NAME
     letter["sender"] = MY_NAME
     return page(letter)
+=======
+    if not letter or letter["sender"] != who_is_logged_in():
+        return redirect(url_for("letters_home"))
+    return compose(letter)
+
+
+@app.get("/letters/<letter_id>")
+@login_required
+def view_letter(letter_id):
+    letter = db.get_letter(letter_id)
+    if not letter:
+        return redirect(url_for("letters_home"))
+    me = who_is_logged_in()
+    return render_template(
+        "letter.html",
+        letter=letter,
+        replies=db.replies_for(letter_id),
+        mine=letter["sender"] == me,
+        me=me,
+    )
+>>>>>>> 9b12e4830b848d7ad6faaaebb7ca56ae00237940
 
 
 @app.post("/save")
-@role_required("writer")
+@login_required
 def save_letter():
     letter = form_letter()
     if not letter["body"].strip():
+<<<<<<< HEAD
         return page(letter, message="Write a few words before sealing.")
+=======
+        return compose(letter, message="Write a few words before sealing")
+
+    # You can only change letters you wrote yourself
+    existing = db.get_letter(letter["id"]) if letter["id"] else None
+    is_new = existing is None or existing["sender"] != letter["sender"]
+    if existing and is_new:
+        letter["id"] = ""
+>>>>>>> 9b12e4830b848d7ad6faaaebb7ca56ae00237940
 
     was_edit = bool(letter["id"]) and db.get_letter(letter["id"]) is not None
     letter["id"] = letter["id"] or uuid.uuid4().hex[:10]
     letter["date"] = short_date()
     db.save_letter(letter)
 
+<<<<<<< HEAD
     # Back to a blank page so you can write the next letter
     if was_edit:
         flash("Letter updated.", "success")
         return redirect(url_for("letters_home"))
     notify_new_letter(letter)
+=======
+    # Tell the other person about a new letter (not about a small change to an old one)
+    if is_new:
+        notify.letter(letter["to"], letter["sender"], letter["id"], request.url_root)
+>>>>>>> 9b12e4830b848d7ad6faaaebb7ca56ae00237940
     return redirect(url_for("letters_home", sealed=1))
 
 
 @app.post("/spark")
-@role_required("writer")
+@login_required
 def spark():
     letter = form_letter()
     prompt = random.choice(SPARKS)
     prefix = letter["body"].rstrip() + "\n\n" if letter["body"].strip() else ""
     letter["body"] = prefix + prompt + " "
-    return page(letter)
+    return compose(letter)
 
 
 @app.post("/delete/<letter_id>")
-@role_required("writer")
+@login_required
 def delete_letter(letter_id):
+<<<<<<< HEAD
     db.delete_letter(letter_id)
     flash("Letter and its replies deleted.", "info")
+=======
+    letter = db.get_letter(letter_id)
+    if letter and letter["sender"] == who_is_logged_in():
+        db.delete_letter(letter_id)
+>>>>>>> 9b12e4830b848d7ad6faaaebb7ca56ae00237940
     return redirect(url_for("letters_home"))
 
+
+@app.post("/reply/<letter_id>")
+@login_required
+def send_reply(letter_id):
+    if not db.get_letter(letter_id):
+        return redirect(url_for("letters_home"))
+    body = request.form.get("body", "").strip()[:MAX_REPLY]
+    if body:
+        db.add_reply(letter_id, body, short_date(), who_is_logged_in())
+        notify.reply(other_name(), who_is_logged_in(), letter_id, request.url_root)
+    else:
+        flash("Write your reply first.")
+    return redirect(url_for("view_letter", letter_id=letter_id, _anchor="replies"))
+
+
+@app.post("/reply/delete/<letter_id>/<reply_id>")
+@login_required
+def remove_reply(letter_id, reply_id):
+    db.delete_reply(letter_id, reply_id, who_is_logged_in())
+    return redirect(url_for("view_letter", letter_id=letter_id, _anchor="replies"))
 
 # ---------- Planner (Maryan and Mariah) ----------
 
@@ -1070,6 +1173,82 @@ def series_review_delete(review_id):
     flash("Review deleted.", "info")
     return redirect(url_for("movies_page"))
 
+# ---------- Our goals (Maryan and Mariah) ----------
+
+@app.get("/goals")
+@login_required
+def goals_page():
+    return render_template(
+        "goals.html",
+        board=goals.board(),
+        cats=goals.CATEGORIES,
+        today=planner.today().isoformat(),
+        me=who_is_logged_in(),
+    )
+
+
+@app.post("/goals/add")
+@login_required
+def goals_add():
+    error = goals.add_goal(
+        request.form.get("title", ""),
+        request.form.get("category", ""),
+        request.form.get("target", ""),
+        who_is_logged_in(),
+    )
+    if error:
+        flash(error)
+    return redirect(url_for("goals_page"))
+
+
+@app.post("/goals/toggle/<goal_id>")
+@login_required
+def goals_toggle(goal_id):
+    if goals.toggle_goal(goal_id, who_is_logged_in()):
+        flash("Goal achieved! 🎉 So proud of you two.")
+        notify.goal(other_name(), who_is_logged_in(), goals.title_of(goal_id), request.url_root)
+    return redirect(url_for("goals_page"))
+
+
+@app.post("/goals/delete/<goal_id>")
+@login_required
+def goals_delete(goal_id):
+    goals.delete_goal(goal_id)
+    return redirect(url_for("goals_page"))
+
+# ---------- Email notifications (Maryan and Mariah) ----------
+
+@app.get("/notifications")
+@login_required
+def notify_page():
+    me = who_is_logged_in()
+    return render_template(
+        "notifications.html",
+        prefs=notify.get_prefs(me),
+        ready=notify.configured(),
+        me=me,
+    )
+
+
+@app.post("/notifications")
+@login_required
+def notify_save():
+    error = notify.save_prefs(
+        who_is_logged_in(),
+        request.form.get("email", ""),
+        "letters" in request.form,
+        "replies" in request.form,
+        "goals" in request.form,
+    )
+    flash(error or "Saved.")
+    return redirect(url_for("notify_page"))
+
+
+@app.post("/notifications/test")
+@login_required
+def notify_test():
+    flash(notify.send_test(who_is_logged_in(), request.url_root))
+    return redirect(url_for("notify_page"))
 
 # ---------- Gallery (Maryan and Mariah) ----------
 

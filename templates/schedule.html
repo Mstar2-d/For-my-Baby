@@ -24,16 +24,21 @@
       <h1>Dashboard</h1>
       <p class="sub" id="greet">Hello, {{ me }}. Here’s everything for the two of you.</p>
     </div>
+<<<<<<< HEAD
     <div class="dash-user">
       <span class="subbar-who">Signed in as {{ me }}</span>
       {% include '_bell.html' %}
       <a class="subbar-logout" href="{{ url_for('logout') }}">Log out</a>
     </div>
+=======
+    <p class="who">Signed in as {{ me }} · <a href="{{ url_for('notify_page') }}">🔔 Notifications</a> · <a href="{{ url_for('logout') }}">Log out</a></p>
+>>>>>>> 9b12e4830b848d7ad6faaaebb7ca56ae00237940
   </header>
 
   <nav class="tiles" aria-label="Sections">
     <a class="tile" href="{{ url_for('letters_home') }}">
       <span class="tile-ico" aria-hidden="true">✉️</span>
+<<<<<<< HEAD
       <span class="tile-text">
         <b>Letters</b>
         {% if bell['count'] %}
@@ -42,6 +47,13 @@
           <small>{{ 'Write to her' if me == names[0] else 'Read and reply' }}</small>
         {% endif %}
       </span>
+=======
+      <span class="tile-text"><b>Letters</b><small>Write and read</small></span>
+    </a>
+        <a class="tile" href="{{ url_for('goals_page') }}">
+      <span class="tile-ico" aria-hidden="true">🎯</span>
+      <span class="tile-text"><b>Goals</b><small>Dream together</small></span>
+>>>>>>> 9b12e4830b848d7ad6faaaebb7ca56ae00237940
     </a>
     <a class="tile" href="{{ url_for('gallery') }}">
       <span class="tile-ico" aria-hidden="true">📷</span>

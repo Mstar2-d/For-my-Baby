@@ -3269,6 +3269,7 @@ textarea.rev-text:focus {
     display: none;
   }
 }
+<<<<<<< HEAD
 /* ==========================================================================
    23. UI & NOTIFICATION FIXES
    Shared toast stack, notification bell, consistent page bars, timetable polish.
@@ -3402,10 +3403,264 @@ a.btn:focus-visible {
 }
 
 .subbar-logout:focus-visible {
+=======
+
+/* ==========================================================================
+   24. GOALS
+   ========================================================================== */
+
+/* Five section tiles on the dashboard (phones: the last one spans the row) */
+@media (min-width: 701px) {
+  .tiles {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .tile:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+.tile:nth-child(5) .tile-ico {
+  background: linear-gradient(135deg, rgba(120, 230, 180, 0.5), rgba(255, 255, 255, 0.08));
+}
+
+@media (min-width: 900px) and (min-height: 560px) {
+  body.fit .tile {
+    gap: 10px;
+    padding: 12px;
+  }
+}
+
+/* The progress card at the top of the Goals page */
+.goal-sum {
+  display: flex;
+  gap: 22px;
+  align-items: center;
+  max-width: 640px;
+  margin: 0 auto 18px;
+}
+
+.goal-sum .ring {
+  flex: none;
+  width: 112px;
+  margin: 0;
+}
+
+.goal-pct {
+  font: italic 600 2rem / 1 var(--serif);
+  text-shadow: 0 2px 12px rgba(10, 6, 44, 0.5);
+}
+
+.goal-sum .count-label {
+  margin: 0;
+}
+
+.goal-count {
+  margin: 2px 0 0;
+  font-size: 1.05rem;
+}
+
+.goal-count b {
+  font-size: 1.5rem;
+}
+
+.goal-sum .count-next {
+  margin: 4px 0 0;
+}
+
+/* The category menu next to the goal box */
+.add select {
+  flex: 1 1 150px;
+}
+
+/* The small tags under a goal's title */
+.goal-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  align-items: center;
+  margin-top: 5px;
+}
+
+.cat,
+.due {
+  padding: 1px 10px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  border: 1px solid var(--glass-edge);
+  border-radius: 999px;
+}
+
+.cat {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.due {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.due.late {
+  color: var(--error);
+  border-color: rgba(255, 194, 205, 0.5);
+}
+
+.due.ok {
+  color: #bff0d2;
+  border-color: rgba(155, 231, 182, 0.5);
+}
+
+.by {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+@media (max-width: 700px) {
+  .goal-sum {
+    gap: 16px;
+    padding: 16px;
+  }
+
+  .goal-sum .ring {
+    width: 92px;
+  }
+
+  .goal-pct {
+    font-size: 1.6rem;
+  }
+
+  .add select {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
+/* ==========================================================================
+   25. TWO-WAY LETTERS
+   ========================================================================== */
+
+/* The "Write a letter" button and the buttons under an open letter */
+.bar form {
+  margin: 0;
+}
+
+/* The count next to "For you" and "You sent" */
+h2 .lcount {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  margin-left: 10px;
+  padding: 0 9px;
+  font: 700 0.82rem var(--sans);
+  vertical-align: middle;
+  text-shadow: none;
+  background: var(--accent-grad);
+  border-radius: 999px;
+}
+
+/* ==========================================================================
+   26. EMAIL NOTIFICATIONS
+   ========================================================================== */
+
+input[type="email"] {
+  min-width: 0;
+  padding: 11px 14px;
+  font: 500 1rem / 1.3 var(--sans);
+  color: var(--text);
+  background: var(--field);
+  border: 1px solid var(--glass-edge);
+  border-radius: 14px;
+}
+
+.notif {
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+.status {
+  margin: 0 0 6px;
+  font-weight: 700;
+}
+
+.status.ok {
+  color: #bff0d2;
+}
+
+.status.off {
+  color: var(--error);
+}
+
+.notif .sform {
+  margin-top: 14px;
+}
+
+/* The three on/off switches */
+.notif .tog-list {
+  display: grid;
+  gap: 8px;
+}
+
+.notif .tog {
+  position: relative;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 10px 14px;
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--r-md);
+  cursor: pointer;
+}
+
+.notif .tog input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+}
+
+.knob {
+  position: relative;
+  flex: none;
+  width: 46px;
+  height: 26px;
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  transition: background 0.2s ease;
+}
+
+.knob::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  background: #fff;
+  border-radius: 50%;
+  transition: transform 0.2s ease;
+}
+
+.notif .tog input:checked + .knob {
+  background: var(--accent-grad);
+}
+
+.notif .tog input:checked + .knob::after {
+  transform: translateX(20px);
+}
+
+.notif .tog input:focus-visible + .knob {
+>>>>>>> 9b12e4830b848d7ad6faaaebb7ca56ae00237940
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
+<<<<<<< HEAD
 @media (max-width: 700px) {
   .topbar {
     flex-direction: column;
@@ -4053,3 +4308,30 @@ a.btn:focus-visible {
     display: none !important;
   }
 }
+=======
+.tog-text b {
+  display: block;
+}
+
+.notif .tog-text small {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+/* The test email button */
+.test-row {
+  margin-top: 16px;
+  padding-top: 14px;
+  text-align: center;
+  border-top: 1px solid var(--glass-edge);
+}
+
+.test-row button:disabled {
+  cursor: not-allowed;
+}
+
+.test-row .panel-sub {
+  margin-top: 8px;
+}
+>>>>>>> 9b12e4830b848d7ad6faaaebb7ca56ae00237940

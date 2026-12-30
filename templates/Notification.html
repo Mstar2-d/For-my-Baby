@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Notifications</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;600&family=Cormorant+Garamond:ital,wght@0,500;1,500;1,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<main>
+  <p class="who">Signed in as {{ me }} · <a href="{{ url_for('schedule_page') }}">Back to dashboard</a> · <a href="{{ url_for('logout') }}">Log out</a></p>
+  <h1>Notifications</h1>
+  <p class="sub">Get an email when something new happens.</p>
+
+  {% with messages = get_flashed_messages() %}
+    {% for m in messages %}
+      <p class="note" role="status">{{ m }}</p>
+    {% endfor %}
+  {% endwith %}
+
+  <section class="panel notif" aria-label="Email notifications">
+    {% if ready %}
+      <p class="status ok">✓ Email sending is set up</p>
+    {% else %}
+      <p class="status off">Email sending isn’t set up yet</p>
+      <p class="panel-sub">Add <b>BREVO_API_KEY</b> and <b>MAIL_FROM</b> under Environment in Render. Your choices below are still saved.</p>
+    {% endif %}
+
+    <form class="sform" method="post" action="{{ url_for('notify_save') }}">
+      <label class="wide">Your email, {{ me }}
+        <input type="email" name="email" value="{{ prefs['email'] }}" placeholder="you@example.com" maxlength="200" autocomplete="email" inputmode="email">
+      </label>
+
+      <div class="wide tog-list">
+        <label class="tog">
+          <input type="checkbox" name="letters" {{ 'checked' if prefs['letters'] }}>
+          <span class="knob"></span>
+          <span class="tog-text"><b>New letters</b><small>When a letter is sent to you</small></span>
+        </label>
+        <label class="tog">
+          <input type="checkbox" name="replies" {{ 'checked' if prefs['replies'] }}>
+          <span class="knob"></span>
+          <span class="tog-text"><b>Replies</b><small>When someone replies to a letter</small></span>
+        </label>
+        <label class="tog">
+          <input type="checkbox" name="goals" {{ 'checked' if prefs['goals'] }}>
+          <span class="knob"></span>
+          <span class="tog-text"><b>Goals</b><small>When a goal is achieved</small></span>
+        </label>
+      </div>
+
+      <div class="btns">
+        <button type="submit" class="primary">Save</button>
+      </div>
+    </form>
+
+    <form class="test-row" method="post" action="{{ url_for('notify_test') }}">
+      <button type="submit" {{ 'disabled' if not (ready and prefs['email']) }}>Send me a test email</button>
+      <p class="panel-sub">Letters are never put in the email. It only says one has arrived, with a link to open it.</p>
+    </form>
+  </section>
+</main>
+</body>
+</html>
