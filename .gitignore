@@ -2,3 +2,11 @@ uploads/
 letters.json
 letters.db
 __pycache__/
+email_previews/
+.env
+.env.*
+!.env.example
+client_secret*.json
+credentials.json
+credentials*.json
+token.json

@@ -153,6 +153,7 @@ def board(who=None):
             "end": r["end_time"],
             "a": a,
             "b": b,
+            "dur": b - a,
             "subject": r["subject"],
             "room": r["room"],
             "start_label": _label(a),
@@ -229,6 +230,11 @@ def board(who=None):
 
 # ---------- Adding, changing, deleting ----------
 
+def clean_values(days, start, end, subject, room):
+    """Public wrapper around validation/cleaning: returns (values, error)."""
+    return _clean(days, start, end, subject, room)
+
+
 def add_class(owner, days, start, end, subject, room):
     """Adds the class on every ticked day. Returns None when it worked, or a message."""
     values, error = _clean(days, start, end, subject, room)
@@ -286,3 +292,52 @@ def delete_class(class_id):
         return
     with engine.begin() as conn:
         conn.execute(text("DELETE FROM classes WHERE id = :id"), {"id": class_id})
+
+
+# ---------- Details used for email notifications ----------
+
+def time_label(start, end):
+    """('08:00', '09:30') becomes '8:00 – 9:30 AM'."""
+    return _range_label(_minutes(start), _minutes(end))
+
+
+def days_label(days):
+    """([0, 2, 4]) becomes 'Monday, Wednesday & Friday'."""
+    ordered = sorted({int(d) for d in days if str(d).lstrip("-").isdigit() and 0 <= int(d) <= 6})
+    names = [DAYS[d] for d in ordered]
+    if not names:
+        return "—"
+    if len(names) == 1:
+        return names[0]
+    if len(names) == 2:
+        return f"{names[0]} & {names[1]}"
+    return ", ".join(names[:-1]) + f" & {names[-1]}"
+
+
+def get_class(class_id):
+    """One class row with readable day/time labels, or None if it doesn't exist."""
+    if not class_id or not SAFE_ID.match(str(class_id)):
+        return None
+    with engine.connect() as conn:
+        row = conn.execute(
+            text("SELECT id, owner, weekday, start_time, end_time, subject, room "
+                 "FROM classes WHERE id = :id"),
+            {"id": class_id},
+        ).mappings().first()
+    if not row:
+        return None
+    weekday = row["weekday"]
+    day_name = DAYS[weekday] if isinstance(weekday, int) and 0 <= weekday < len(DAYS) else ""
+    try:
+        span = time_label(row["start_time"], row["end_time"])
+    except (ValueError, TypeError):
+        span = f"{row['start_time']} – {row['end_time']}"
+    return {
+        "id": row["id"],
+        "owner": row["owner"],
+        "subject": row["subject"],
+        "room": row["room"] or "",
+        "day_name": day_name,
+        "days_label": day_name or "—",
+        "time_label": span,
+    }

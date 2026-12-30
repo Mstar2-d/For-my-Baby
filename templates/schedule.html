@@ -6,9 +6,12 @@
 <title>Dashboard</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;600&family=Cormorant+Garamond:ital,wght@0,500;1,500;1,600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css', v=4) }}">
+<script src="{{ url_for('static', filename='app.js', v=3) }}" defer></script>
 </head>
 <body class="fit">
+
+{% include '_toasts.html' %}
 
 {# What the pop-up needs to know about a class, so it can be changed #}
 {% macro data(c) %}data-id="{{ c['id'] }}" data-owner="{{ c['owner'] }}" data-day="{{ c['weekday'] }}" data-start="{{ c['start'] }}" data-end="{{ c['end'] }}" data-subject="{{ c['subject'] }}" data-room="{{ c['room'] }}"{% endmacro %}
@@ -21,13 +24,24 @@
       <h1>Dashboard</h1>
       <p class="sub" id="greet">Hello, {{ me }}. Here’s everything for the two of you.</p>
     </div>
-    <p class="who">Signed in as {{ me }} · <a href="{{ url_for('logout') }}">Log out</a></p>
+    <div class="dash-user">
+      <span class="subbar-who">Signed in as {{ me }}</span>
+      {% include '_bell.html' %}
+      <a class="subbar-logout" href="{{ url_for('logout') }}">Log out</a>
+    </div>
   </header>
 
   <nav class="tiles" aria-label="Sections">
     <a class="tile" href="{{ url_for('letters_home') }}">
       <span class="tile-ico" aria-hidden="true">✉️</span>
-      <span class="tile-text"><b>Letters</b><small>{{ 'Write to her' if me == names[0] else 'Read and reply' }}</small></span>
+      <span class="tile-text">
+        <b>Letters</b>
+        {% if bell['count'] %}
+          <small class="tile-new">{{ bell['count'] }} new {{ 'item' if bell['count'] == 1 else 'items' }}</small>
+        {% else %}
+          <small>{{ 'Write to her' if me == names[0] else 'Read and reply' }}</small>
+        {% endif %}
+      </span>
     </a>
     <a class="tile" href="{{ url_for('gallery') }}">
       <span class="tile-ico" aria-hidden="true">📷</span>
@@ -44,21 +58,19 @@
   </nav>
 
   {% if together['banner'] %}
-    <div class="banner {{ together['banner']['kind'] }}" role="status">
+    <div class="banner {{ together['banner']['kind'] }}" role="status" data-banner-key="{{ together['banner']['kind'] }}">
       <span class="banner-icon" aria-hidden="true">🎉</span>
       <div class="banner-text">
         <b>{{ together['banner']['text'] }}</b>
         <small>{{ together['banner']['sub'] }}</small>
       </div>
       <span class="banner-icon" aria-hidden="true">🎉</span>
+      <form method="post" action="{{ url_for('monthsary_email_now') }}" class="banner-mail-form">
+        <button type="submit" class="banner-mail" title="Send this monthsary card by email to both of you">💌 Email us</button>
+      </form>
+      <button type="button" class="banner-x" aria-label="Dismiss banner">✕</button>
     </div>
   {% endif %}
-
-  {% with messages = get_flashed_messages() %}
-    {% for m in messages %}
-      <p class="note" role="status">{{ m }}</p>
-    {% endfor %}
-  {% endwith %}
 
   <div class="dash">
 
@@ -89,7 +101,7 @@
         <div class="head-tools">
           <nav class="tabs" aria-label="Whose schedule">
             {% for key, label in tabs %}
-              <a href="{{ url_for('schedule_page', who=key) if key else url_for('schedule_page') }}" class="{{ 'on' if view == key }}">{{ label }}</a>
+              <a href="{{ url_for('schedule_page', who=key) if key else url_for('schedule_page') }}" class="{{ 'on' if view == key }}"{% if view == key %} aria-current="true"{% endif %}>{{ label }}</a>
             {% endfor %}
           </nav>
           <button type="button" class="primary post-btn js-add">＋ Add class</button>
@@ -98,10 +110,19 @@
 
       {% if board['total'] %}
 
+        <div class="sched-legend" aria-label="Schedule legend">
+          {% if view != 'mariah' %}<span class="leg-item"><i class="leg-dot maryan"></i>{{ names[0] }}</span>{% endif %}
+          {% if view != 'maryan' %}<span class="leg-item"><i class="leg-dot mariah"></i>{{ names[1] }}</span>{% endif %}
+          <span class="leg-sep" aria-hidden="true"></span>
+          <span class="leg-item"><i class="leg-sw now"></i>Now</span>
+          <span class="leg-item"><i class="leg-sw next"></i>Next</span>
+          <span class="leg-item"><i class="leg-sw done"></i>Done</span>
+        </div>
+
         {# Laptop: the weekly timetable #}
         <div class="wk" style="--n: {{ board['days']|length }}; --hrs: {{ board['hrs'] }}">
           <div class="wk-head">
-            <span></span>
+            <span aria-hidden="true"></span>
             {% for d in board['days'] %}
               <span class="wk-day{{ ' today' if d['today'] }}">{{ d['short'] }}</span>
             {% endfor %}
@@ -113,10 +134,15 @@
             {% for d in board['days'] %}
               <div class="wk-col{{ ' today' if d['today'] }}">
                 {% for c in d['classes'] %}
-                  <button type="button" class="blk {{ c['owner']|lower }}" style="top: {{ c['top'] }}%; height: {{ c['height'] }}%; left: {{ c['left'] }}%; width: calc({{ c['width'] }}% - 4px)" {{ data(c) }} title="{{ c['subject'] }} · {{ c['time_label'] }}">
+                  <button type="button"
+                          class="blk {{ c['owner']|lower }}{{ ' ' ~ c['status'] if c['status'] }}{{ ' blk-tiny' if c['dur'] < 40 else (' blk-compact' if c['dur'] < 75 else '') }}"
+                          style="top: {{ c['top'] }}%; height: {{ c['height'] }}%; left: {{ c['left'] }}%; width: calc({{ c['width'] }}% - 4px)"
+                          {{ data(c) }}
+                          title="{{ c['subject'] }} · {{ c['time_label'] }} · {{ c['owner'] }}"
+                          aria-label="{{ c['subject'] }}, {{ c['time_label'] }}, {{ c['owner'] }}{% if c['room'] %}, {{ c['room'] }}{% endif %}">
                     <b>{{ c['subject'] }}</b>
-                    <small>{{ c['time_label'] }}</small>
-                    {% if c['room'] %}<small>{{ c['room'] }}</small>{% endif %}
+                    <small class="blk-time">{{ c['time_label'] }}</small>
+                    {% if c['room'] %}<small class="blk-room">{{ c['room'] }}</small>{% endif %}
                   </button>
                 {% endfor %}
                 {% if d['today'] and board['now_top'] is not none %}
@@ -131,7 +157,7 @@
         <div class="dl">
           <div class="dl-chips" role="tablist" aria-label="Days">
             {% for d in board['days'] %}
-              <button type="button" class="dchip{{ ' on' if d['index'] == board['start_day'] }}" data-d="{{ d['index'] }}">{{ d['short'] }}{% if d['classes'] %}<i>{{ d['classes']|length }}</i>{% endif %}</button>
+              <button type="button" class="dchip{{ ' on' if d['index'] == board['start_day'] }}" data-d="{{ d['index'] }}" role="tab" aria-selected="{{ 'true' if d['index'] == board['start_day'] else 'false' }}">{{ d['short'] }}{% if d['classes'] %}<i>{{ d['classes']|length }}</i>{% endif %}</button>
             {% endfor %}
           </div>
           {% for d in board['days'] %}
@@ -164,10 +190,10 @@
   </div>
 </main>
 
-<dialog class="postdlg" id="classDlg">
+<dialog class="postdlg" id="classDlg" aria-labelledby="dlgTitle">
   <div class="dlg-head">
     <h3 id="dlgTitle">Add a class</h3>
-    <button type="button" class="js-close" aria-label="Close">✕</button>
+    <button type="button" class="js-close dlg-x" aria-label="Close">✕</button>
   </div>
   <form class="sform" method="post" id="classForm"
         action="{{ url_for('schedule_add') }}"
@@ -211,6 +237,8 @@
       <input type="text" name="room" id="fRoom" maxlength="40" placeholder="optional" autocomplete="off">
     </label>
 
+    <p class="dlg-err wide" id="dlgErr" role="alert" hidden></p>
+
     <div class="btns">
       <button type="submit" class="primary" id="dlgSave">Add class</button>
       <button type="submit" class="del" id="dlgDel" formnovalidate hidden onclick="return confirm('Delete this class?')">Delete</button>
@@ -228,17 +256,16 @@
     if (el) el.textContent = part + ', ' + {{ me|tojson }} + '. Here’s everything for the two of you.';
   })();
 
-  // The notes ("Pick at least one day.") fade away on their own
-  document.querySelectorAll('.note').forEach(function (n) {
-    setTimeout(function () { n.remove(); }, 5000);
-  });
-
   // Phone: choose a day
   var curDay = {{ board['start_day'] }};
   document.querySelectorAll('.dchip').forEach(function (chip) {
     chip.addEventListener('click', function () {
       curDay = Number(chip.dataset.d);
-      document.querySelectorAll('.dchip').forEach(function (c) { c.classList.toggle('on', c === chip); });
+      document.querySelectorAll('.dchip').forEach(function (c) {
+        var on = c === chip;
+        c.classList.toggle('on', on);
+        c.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
       document.querySelectorAll('.dl-list').forEach(function (l) {
         l.classList.toggle('on', l.dataset.d === chip.dataset.d);
       });
@@ -256,7 +283,19 @@
     var daySel = document.getElementById('daySel');
     var save = document.getElementById('dlgSave');
     var del = document.getElementById('dlgDel');
-    var ME = {{ me|tojson }};
+    var errBox = document.getElementById('dlgErr');
+    var fOwner = document.getElementById('fOwner');
+    var fStart = document.getElementById('fStart');
+    var fEnd = document.getElementById('fEnd');
+    var fSubject = document.getElementById('fSubject');
+    var fRoom = document.getElementById('fRoom');
+    var DEFAULT_OWNER = {{ default_owner|tojson }};
+    var DRAFT = {{ draft|tojson }};
+
+    function showErr(msg) {
+      errBox.textContent = msg || '';
+      errBox.hidden = !msg;
+    }
 
     function mode(edit) {
       daysAdd.hidden = edit;
@@ -266,19 +305,20 @@
       del.hidden = !edit;
       title.textContent = edit ? 'Change this class' : 'Add a class';
       save.textContent = edit ? 'Save changes' : 'Add class';
+      showErr('');
     }
 
     function openAdd() {
       mode(false);
       form.action = form.dataset.add;
-      document.getElementById('fOwner').value = ME;
+      fOwner.value = DEFAULT_OWNER;
       checks.forEach(function (c) { c.checked = Number(c.value) === curDay; });
-      document.getElementById('fStart').value = '08:00';
-      document.getElementById('fEnd').value = '09:00';
-      document.getElementById('fSubject').value = '';
-      document.getElementById('fRoom').value = '';
+      fStart.value = '08:00';
+      fEnd.value = '09:00';
+      fSubject.value = '';
+      fRoom.value = '';
       dlg.showModal();
-      document.getElementById('fSubject').focus();
+      fSubject.focus();
     }
 
     function openEdit(el) {
@@ -286,12 +326,12 @@
       mode(true);
       form.action = form.dataset.edit.replace('__ID__', d.id);
       del.formAction = form.dataset.del.replace('__ID__', d.id);
-      document.getElementById('fOwner').value = d.owner;
+      fOwner.value = d.owner;
       daySel.value = d.day;
-      document.getElementById('fStart').value = d.start;
-      document.getElementById('fEnd').value = d.end;
-      document.getElementById('fSubject').value = d.subject;
-      document.getElementById('fRoom').value = d.room;
+      fStart.value = d.start;
+      fEnd.value = d.end;
+      fSubject.value = d.subject;
+      fRoom.value = d.room;
       dlg.showModal();
     }
 
@@ -305,7 +345,57 @@
     dlg.querySelectorAll('.js-close').forEach(function (b) {
       b.addEventListener('click', function () { dlg.close(); });
     });
-    dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
+
+    // Close only when clicking the dim backdrop outside the box
+    dlg.addEventListener('click', function (e) {
+      if (e.target !== dlg) return;
+      var r = dlg.getBoundingClientRect();
+      var inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+      if (!inside) dlg.close();
+    });
+
+    // Friendly checks right away, without losing what you typed
+    form.addEventListener('submit', function (e) {
+      if (e.submitter === del) return;
+      if (!daysAdd.hidden) {
+        var picked = false;
+        checks.forEach(function (c) { if (c.checked) picked = true; });
+        if (!picked) {
+          e.preventDefault();
+          showErr('Pick at least one day.');
+          checks[0].focus();
+          return;
+        }
+      }
+      if (fStart.value && fEnd.value && fEnd.value <= fStart.value) {
+        e.preventDefault();
+        showErr('The end time has to be after the start time.');
+        fEnd.focus();
+      }
+    });
+
+    // If the server sent us back with a problem, reopen with everything still filled in
+    if (DRAFT) {
+      var isEdit = DRAFT.mode === 'edit' && DRAFT.id;
+      mode(isEdit);
+      if (isEdit) {
+        form.action = form.dataset.edit.replace('__ID__', DRAFT.id);
+        del.formAction = form.dataset.del.replace('__ID__', DRAFT.id);
+        daySel.value = String(DRAFT.day);
+      } else {
+        form.action = form.dataset.add;
+        var pickedDays = DRAFT.days || [];
+        checks.forEach(function (c) { c.checked = pickedDays.indexOf(String(c.value)) !== -1; });
+      }
+      fOwner.value = DRAFT.owner || DEFAULT_OWNER;
+      fStart.value = DRAFT.start || '';
+      fEnd.value = DRAFT.end || '';
+      fSubject.value = DRAFT.subject || '';
+      fRoom.value = DRAFT.room || '';
+      dlg.showModal();
+      showErr(DRAFT.error || '');
+      fSubject.focus();
+    }
   })();
 </script>
 </body>

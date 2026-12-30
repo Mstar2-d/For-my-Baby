@@ -6,22 +6,25 @@
 <title>Log in</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;600&family=Cormorant+Garamond:ital,wght@0,500;1,500;1,600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css', v=4) }}">
+<script src="{{ url_for('static', filename='app.js', v=3) }}" defer></script>
 </head>
 <body>
+{% include '_toasts.html' %}
 <main>
-  <h1>Log in</h1>
+  <h1>For My Baby</h1>
   <p class="sub">Enter your password to continue.</p>
 
   <form class="login" method="post">
+    {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
     <label for="password" class="plabel">Password</label>
 
     <div class="pw-wrap">
-      <input type="password" id="password" name="password" class="pw" autocomplete="current-password" autofocus required>
+      <input type="password" id="password" name="password" class="pw" autocomplete="current-password" autofocus required{% if error %} aria-invalid="true" aria-describedby="loginErr"{% endif %}>
       <button type="button" class="pw-toggle" id="togglePw" aria-label="Show password" aria-pressed="false">Show</button>
     </div>
 
-    {% if error %}<p class="err" role="alert">{{ error }}</p>{% endif %}
+    {% if error %}<p class="err" id="loginErr" role="alert">{{ error }}</p>{% endif %}
 
     <div class="bar">
       <button type="submit" class="primary">Log in</button>

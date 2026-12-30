@@ -143,3 +143,16 @@ def delete_task(task_id):
 def clear_done():
     with engine.begin() as conn:
         conn.execute(text("DELETE FROM tasks WHERE done = 1"))
+
+
+def due_summary():
+    """Returns (overdue count, due today count) for open tasks — used by the bell."""
+    t = today().isoformat()
+    with engine.connect() as conn:
+        overdue = conn.execute(
+            text("SELECT COUNT(*) FROM tasks WHERE done = 0 AND due < :t"), {"t": t}
+        ).scalar()
+        due_today = conn.execute(
+            text("SELECT COUNT(*) FROM tasks WHERE done = 0 AND due = :t"), {"t": t}
+        ).scalar()
+    return int(overdue or 0), int(due_today or 0)

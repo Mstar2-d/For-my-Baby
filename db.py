@@ -29,6 +29,13 @@ def _database_url():
 
 engine = create_engine(_database_url(), pool_pre_ping=True, pool_recycle=300)
 
+SEEN_LIMIT = 1000
+
+
+def now_stamp():
+    """A fixed-width timestamp, so sorting and comparing text timestamps is exact."""
+    return datetime.now().isoformat(timespec="microseconds")
+
 
 def _letter(row):
     """Turns a database row into the dictionary the pages already use."""
@@ -38,6 +45,7 @@ def _letter(row):
         "sender": row["sender"],
         "body": row["body"],
         "date": row["written"],
+        "created": row["created"],
     }
 
 
@@ -61,6 +69,12 @@ def init_db():
                 body TEXT NOT NULL,
                 written TEXT NOT NULL,
                 created TEXT NOT NULL
+            )
+        """))
+        conn.execute(text("""
+            CREATE TABLE IF NOT EXISTS site_meta (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
             )
         """))
     _import_old_letters()
@@ -118,7 +132,7 @@ def save_letter(letter):
         "sender": letter["sender"],
         "body": letter["body"],
         "date": letter["date"],
-        "created": datetime.now().isoformat(),
+        "created": now_stamp(),
     }
     with engine.begin() as conn:
         updated = conn.execute(
@@ -173,7 +187,7 @@ def add_reply(letter_id, body, written):
                 "letter_id": letter_id,
                 "body": body,
                 "written": written,
-                "created": datetime.now().isoformat(),
+                "created": now_stamp(),
             },
         )
 
@@ -184,3 +198,97 @@ def delete_reply(letter_id, reply_id):
             text("DELETE FROM replies WHERE id = :id AND letter_id = :letter_id"),
             {"id": reply_id, "letter_id": letter_id},
         )
+
+
+# ---------- Small settings and notification read state ----------
+
+def get_meta(key, default=None):
+    with engine.connect() as conn:
+        row = conn.execute(
+            text("SELECT value FROM site_meta WHERE key = :key"), {"key": key}
+        ).first()
+    return row[0] if row else default
+
+
+def set_meta(key, value):
+    with engine.begin() as conn:
+        updated = conn.execute(
+            text("UPDATE site_meta SET value = :value WHERE key = :key"),
+            {"key": key, "value": value},
+        ).rowcount
+        if not updated:
+            conn.execute(
+                text("INSERT INTO site_meta (key, value) VALUES (:key, :value)"),
+                {"key": key, "value": value},
+            )
+
+
+def claim_meta_once(key, value="1"):
+    """Atomically records `key` only the first time it is seen.
+
+    Returns True for the single caller that created it, False if it already
+    exists (safe even with several gunicorn workers running at once).
+    Works on both PostgreSQL and SQLite.
+    """
+    with engine.begin() as conn:
+        result = conn.execute(
+            text("INSERT INTO site_meta (key, value) VALUES (:key, :value) "
+                 "ON CONFLICT (key) DO NOTHING"),
+            {"key": key, "value": value},
+        )
+        return (result.rowcount or 0) == 1
+
+
+def all_reply_ids():
+    with engine.connect() as conn:
+        return [r[0] for r in conn.execute(text("SELECT id FROM replies"))]
+
+
+def reply_ids_for(letter_id):
+    with engine.connect() as conn:
+        return [r[0] for r in conn.execute(
+            text("SELECT id FROM replies WHERE letter_id = :id"), {"id": letter_id}
+        )]
+
+
+def all_replies(limit=500):
+    """Replies on letters that still exist, newest first (used by the notification bell)."""
+    with engine.connect() as conn:
+        rows = conn.execute(
+            text("""SELECT r.id, r.letter_id, r.body, r.written, r.created
+                    FROM replies r INNER JOIN letters l ON l.id = r.letter_id
+                    ORDER BY r.created DESC LIMIT :n"""),
+            {"n": limit},
+        ).mappings().all()
+    return [
+        {
+            "id": r["id"],
+            "letter_id": r["letter_id"],
+            "body": r["body"],
+            "date": r["written"],
+            "created": r["created"],
+        }
+        for r in rows
+    ]
+
+
+def get_seen_ids(key, all_current_ids):
+    """Ids of letters/replies already read. On first run, everything already saved counts as read."""
+    raw = get_meta(key)
+    if raw is None:
+        initial = list(dict.fromkeys(all_current_ids))[-SEEN_LIMIT:]
+        set_meta(key, json.dumps(initial))
+        return set(initial)
+    try:
+        data = json.loads(raw)
+        if not isinstance(data, list):
+            raise ValueError
+        return {str(x) for x in data}
+    except ValueError:
+        return set()
+
+
+def mark_seen_ids(key, ids_to_add, all_current_ids):
+    current = get_seen_ids(key, all_current_ids)
+    merged = list(dict.fromkeys(list(current) + [str(i) for i in ids_to_add]))
+    set_meta(key, json.dumps(merged[-SEEN_LIMIT:]))

@@ -1,0 +1,11 @@
+{# Consistent navigation bar at the top of every page other than the dashboard. #}
+<nav class="subbar" aria-label="Page navigation">
+  <a class="subbar-back" href="{{ url_for('schedule_page') }}">
+    <span class="subbar-arrow" aria-hidden="true">←</span> Dashboard
+  </a>
+  <div class="subbar-right">
+    {% if viewer %}<span class="subbar-who">{{ viewer }}</span>{% endif %}
+    {% include '_bell.html' %}
+    <a class="subbar-logout" href="{{ url_for('logout') }}">Log out</a>
+  </div>
+</nav>

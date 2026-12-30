@@ -6,15 +6,17 @@
 <title>Movies</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;600&family=Cormorant+Garamond:ital,wght@0,500;1,500;1,600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css', v=4) }}">
+<script src="{{ url_for('static', filename='app.js', v=3) }}" defer></script>
 </head>
 <body>
+{% include '_toasts.html' %}
 
 {# Five stars, with the first n lit up #}
 {% macro stars(n) %}<span class="rv-stars" aria-label="{{ n }} out of 5 stars">{% for i in range(1, 6) %}<span class="{{ 'on' if i <= n }}">★</span>{% endfor %}</span>{% endmacro %}
 
 <main>
-  <p class="who"><a href="{{ url_for('schedule_page') }}">Back to dashboard</a> · <a href="{{ url_for('logout') }}">Log out</a></p>
+  {% include '_subbar.html' %}
   <h1>Movies</h1>
   <p class="sub">Movies and series to watch together, and what we thought of them.</p>
 
@@ -23,12 +25,6 @@
     <button type="submit" class="primary">Add movie</button>
     <button type="submit" formmethod="get" formaction="{{ url_for('series_search') }}">Find series</button>
   </form>
-
-  {% with messages = get_flashed_messages() %}
-    {% for m in messages %}
-      <p class="note" role="status">{{ m }}</p>
-    {% endfor %}
-  {% endwith %}
 
   {% if results is not none %}
     <section class="results" aria-label="Series results">
@@ -53,7 +49,7 @@
           </li>
         {% endfor %}
       </ul>
-      <div class="bar"><a href="{{ url_for('movies_page') }}"><button type="button">Close results</button></a></div>
+      <div class="bar"><a class="btn" href="{{ url_for('movies_page') }}">Close results</a></div>
     </section>
   {% endif %}
 

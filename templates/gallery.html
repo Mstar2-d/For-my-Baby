@@ -6,40 +6,37 @@
 <title>Our Gallery</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;600&family=Cormorant+Garamond:ital,wght@0,500;1,500;1,600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css', v=4) }}">
+<script src="{{ url_for('static', filename='app.js', v=3) }}" defer></script>
 </head>
 <body>
+{% include '_toasts.html' %}
 <main>
-  <p class="who"><a href="{{ url_for('home') }}">Back to Dashboard</a> · <a href="{{ url_for('logout') }}">Log out</a></p>
+  {% include '_subbar.html' %}
   <h1>Our Gallery</h1>
   <p class="sub">Little moments, kept together.</p>
 
   <form class="upload" id="uploadForm" method="post" action="{{ url_for('upload_photos') }}" enctype="multipart/form-data">
     <small>JPG, PNG or WebP, up to 10 MB each</small>
-    <input type="file" name="photos" accept="image/jpeg,image/png,image/webp" multiple required aria-label="Choose photos">
+    <input type="file" name="photos" id="photoInput" accept="image/jpeg,image/png,image/webp" multiple required aria-label="Choose photos">
+    <p class="file-note" id="fileNote" hidden></p>
     <input class="cap-input" type="text" name="caption" maxlength="300" placeholder="Add a caption (optional)" aria-label="Caption for these photos">
     <div class="bar">
       <button type="submit" class="primary" id="uploadBtn">Add to gallery</button>
     </div>
   </form>
 
-  {% with messages = get_flashed_messages() %}
-    {% for m in messages %}
-      <p class="note" role="status">{{ m }}</p>
-    {% endfor %}
-  {% endwith %}
-
   {% if photos %}
     <div class="grid">
       {% for p in photos %}
         <figure class="photo">
-          <button type="button" class="open" data-src="{{ url_for('photo', photo_id=p['id']) }}" aria-label="Open photo">
-            <img src="{{ url_for('photo', photo_id=p['id']) }}" alt="Photo from {{ p['by'] or 'us' }}" loading="lazy">
+          <button type="button" class="open" data-src="{{ url_for('photo', photo_id=p['id']) }}" data-cap="{{ p['caption'] }}" aria-label="Open photo{% if p['caption'] %}: {{ p['caption'] }}{% endif %}">
+            <img src="{{ url_for('photo', photo_id=p['id']) }}" alt="{{ p['caption'] or ('Photo from ' ~ (p['by'] or 'us')) }}" loading="lazy">
           </button>
           <figcaption>
-            <span>{{ p['by'] }}{% if p['by'] and p['date'] %} · {% endif %}{{ p['date'] }}</span>
+            <span class="cap-by">{{ p['by'] }}{% if p['by'] and p['date'] %} · {% endif %}{{ p['date'] }}</span>
             <div class="cap-actions">
-              <button type="button" class="edit-cap" data-id="{{ p['id'] }}">{% if p['caption'] %}Edit{% else %}Caption{% endif %}</button>
+              <button type="button" class="edit-cap" data-id="{{ p['id'] }}" aria-expanded="false" aria-controls="cap-{{ p['id'] }}">{% if p['caption'] %}Edit{% else %}Caption{% endif %}</button>
               <form class="inline" method="post" action="{{ url_for('delete_photo', photo_id=p['id']) }}" onsubmit="return confirm('Delete this photo for good?')">
                 <button type="submit" class="del" aria-label="Delete photo">Delete</button>
               </form>
@@ -49,7 +46,7 @@
             {% endif %}
             <form class="cap-form" id="cap-{{ p['id'] }}" hidden method="post" action="{{ url_for('caption_photo', photo_id=p['id']) }}">
               <input class="cap-input" type="text" name="caption" value="{{ p['caption'] }}" maxlength="300" placeholder="Write a caption…" aria-label="Caption for this photo">
-              <button type="submit" class="save">Save</button>
+              <button type="submit" class="save primary">Save</button>
             </form>
           </figcaption>
         </figure>
@@ -60,37 +57,112 @@
   {% endif %}
 </main>
 
-<dialog class="lightbox" id="lightbox">
+<dialog class="lightbox" id="lightbox" aria-label="Photo viewer">
+  <button type="button" class="lb-x" id="lbClose" aria-label="Close photo">✕</button>
   <img id="big" src="" alt="Photo">
+  <p class="lb-cap" id="lbCap" hidden></p>
 </dialog>
 
 <script>
-  var box = document.getElementById('lightbox');
-  var big = document.getElementById('big');
+  (function () {
+    var box = document.getElementById('lightbox');
+    var big = document.getElementById('big');
+    var cap = document.getElementById('lbCap');
+    var closeBtn = document.getElementById('lbClose');
 
-  document.querySelectorAll('.open').forEach(function (b) {
-    b.addEventListener('click', function () {
-      big.src = b.dataset.src;
-      box.showModal();
+    document.querySelectorAll('.open').forEach(function (b) {
+      b.addEventListener('click', function () {
+        big.src = b.dataset.src;
+        var text = b.getAttribute('data-cap') || '';
+        cap.textContent = text;
+        cap.hidden = !text;
+        box.showModal();
+      });
     });
-  });
-  box.addEventListener('click', function () { box.close(); });
 
-  document.querySelectorAll('.edit-cap').forEach(function (b) {
-    b.addEventListener('click', function () {
+    closeBtn.addEventListener('click', function () { box.close(); });
+    big.addEventListener('click', function () { box.close(); });
+    box.addEventListener('click', function (e) {
+      if (e.target === box) box.close();
+    });
+
+    document.querySelectorAll('.edit-cap').forEach(function (b) {
       var form = document.getElementById('cap-' + b.dataset.id);
-      form.hidden = !form.hidden;
-      if (!form.hidden) {
-        form.querySelector('input').focus();
+      var defaultLabel = b.textContent;
+      b.addEventListener('click', function () {
+        form.hidden = !form.hidden;
+        b.setAttribute('aria-expanded', form.hidden ? 'false' : 'true');
+        b.textContent = form.hidden ? defaultLabel : 'Cancel';
+        if (!form.hidden) form.querySelector('input').focus();
+      });
+    });
+
+    // Upload: check sizes/types right on the phone before uploading
+    var input = document.getElementById('photoInput');
+    var note = document.getElementById('fileNote');
+    var form = document.getElementById('uploadForm');
+    var btn = document.getElementById('uploadBtn');
+    var MAX_BYTES = 10 * 1024 * 1024;
+    var OK_EXT = /\.(jpe?g|png|webp)$/i;
+
+    function notify(msg, type) {
+      if (window.showToast) window.showToast(msg, type);
+      else alert(msg);
+    }
+
+    function isOkFile(f) {
+      var typeOk = !f.type || f.type === 'image/jpeg' || f.type === 'image/png' || f.type === 'image/webp';
+      var extOk = OK_EXT.test(f.name || '');
+      return (typeOk || extOk) && f.size <= MAX_BYTES;
+    }
+
+    function refreshNote() {
+      var n = input.files ? input.files.length : 0;
+      note.hidden = n === 0;
+      note.textContent = n ? (n === 1 ? '1 photo selected' : n + ' photos selected') : '';
+    }
+
+    input.addEventListener('change', function () {
+      var files = Array.prototype.slice.call(input.files || []);
+      var good = files.filter(isOkFile);
+      var skipped = files.length - good.length;
+      if (skipped > 0) {
+        notify(
+          skipped === 1
+            ? '1 file skipped. Only JPG, PNG or WebP photos up to 10 MB work.'
+            : skipped + ' files skipped. Only JPG, PNG or WebP photos up to 10 MB work.',
+          'warning'
+        );
+        try {
+          var dt = new DataTransfer();
+          good.forEach(function (f) { dt.items.add(f); });
+          input.files = dt.files;
+        } catch (err) {}
+      }
+      refreshNote();
+      if (input.files.length === 0 && files.length > 0) {
+        // Browser couldn't filter the selection — clear it so the user picks again
+        try { input.value = ''; } catch (err) {}
+        refreshNote();
       }
     });
-  });
 
-  document.getElementById('uploadForm').addEventListener('submit', function () {
-    var btn = document.getElementById('uploadBtn');
-    btn.disabled = true;
-    btn.textContent = 'Uploading…';
-  });
+    form.addEventListener('submit', function (e) {
+      if (!input.files || input.files.length === 0) {
+        e.preventDefault();
+        notify('Choose at least one photo first.', 'error');
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = 'Uploading…';
+    });
+
+    // Coming back via the Back button shouldn't leave a dead "Uploading…" button
+    window.addEventListener('pageshow', function () {
+      btn.disabled = false;
+      btn.textContent = 'Add to gallery';
+    });
+  })();
 </script>
 </body>
 </html>

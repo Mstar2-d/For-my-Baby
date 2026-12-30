@@ -1,0 +1,16 @@
+{# Shared toast notifications. Rendered on every page, outside <main> so animations never move them. #}
+{% with flashes = get_flashed_messages(with_categories=True) %}
+  <div class="toast-stack" id="toasts" aria-label="Notifications">
+    {% for cat, m in flashes %}
+      {% if cat not in ('success', 'error', 'warning', 'info') %}{% set cat = 'info' %}{% endif %}
+      <div class="toast toast-{{ cat }}"
+           role="{{ 'alert' if cat == 'error' else 'status' }}"
+           data-duration="{{ 7000 if cat == 'error' else 5200 }}">
+        <span class="toast-ico" aria-hidden="true">{{ '✓' if cat == 'success' else ('!' if cat in ('error', 'warning') else 'i') }}</span>
+        <p class="toast-msg">{{ m }}</p>
+        <button type="button" class="toast-x" aria-label="Dismiss notification">✕</button>
+        <span class="toast-bar" aria-hidden="true"></span>
+      </div>
+    {% endfor %}
+  </div>
+{% endwith %}

@@ -6,13 +6,15 @@
 <title>Our Planner</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;600&family=Cormorant+Garamond:ital,wght@0,500;1,500;1,600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css', v=4) }}">
+<script src="{{ url_for('static', filename='app.js', v=3) }}" defer></script>
 </head>
 <body>
+{% include '_toasts.html' %}
 {% macro task_row(t) %}
   <li class="task{% if t['done'] %} done{% endif %}">
     <form class="inline" method="post" action="{{ url_for('planner_toggle', task_id=t['id']) }}">
-      <button type="submit" class="check" aria-label="{{ 'Mark as not done' if t['done'] else 'Mark as done' }}">{% if t['done'] %}✓{% endif %}</button>
+      <button type="submit" class="check" aria-label="{{ 'Mark as not done' if t['done'] else 'Mark as done' }}" aria-pressed="{{ 'true' if t['done'] else 'false' }}">{% if t['done'] %}✓{% endif %}</button>
     </form>
     <div class="what">
       <span class="title">{{ t['title'] }}</span>
@@ -25,7 +27,7 @@
 {% endmacro %}
 
 <main>
-  <p class="who"><a href="{{ url_for('home') }}">Back to Dashboard</a> · <a href="{{ url_for('logout') }}">Log out</a></p>
+  {% include '_subbar.html' %}
   <h1>Our Planner</h1>
   <p class="sub">Little things to do together, one day at a time.</p>
 
@@ -34,12 +36,6 @@
     <input type="date" name="due" value="{{ today }}" required aria-label="Date">
     <button type="submit" class="primary">Add</button>
   </form>
-
-  {% with messages = get_flashed_messages() %}
-    {% for m in messages %}
-      <p class="note" role="status">{{ m }}</p>
-    {% endfor %}
-  {% endwith %}
 
   {% if board['groups'] or board['done'] %}
     <p class="progress">{{ board['open_count'] }} to do · {{ board['done_count'] }} done</p>
@@ -69,7 +65,9 @@
 
 <script>
   // Keeps your place on the page after ticking or deleting a task
-  document.addEventListener('submit', function () {
+  document.addEventListener('submit', function (e) {
+    var how = (e.submitter && e.submitter.formMethod) || e.target.method;
+    if (how === 'get') return;
     try { sessionStorage.setItem('plannerY', String(window.scrollY)); } catch (e) {}
   });
   try {
